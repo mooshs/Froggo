@@ -138,7 +138,7 @@ class Updates(Temp):
         with self.assertRaises(ValueError): updates.unpack(path,'0.3.1',meta,self.root)
 
     def test_failed_setup_retains_active_version_and_rollback(self):
-        v='0.3.1'
+        v='0.3.2'
         path=self.root/(v+'.zip')
         with ZipFile(path,'w') as z: z.writestr('Froggo-'+v+'/bootstrap.py','')
         meta=dict(size=path.stat().st_size,sha256=hashlib.sha256(path.read_bytes()).hexdigest())
@@ -147,9 +147,53 @@ class Updates(Temp):
         with patch('start_portable.validate',return_value=meta),patch('start_portable.subprocess.run',side_effect=OSError),self.assertRaises(OSError):
             start_portable.activate(self.root,state)
         self.assertEqual(start_portable.read_state(self.root),state)
-        with ZipFile(path,'a') as z: z.writestr('Froggo-'+v+'/runtime/python.exe','fixture')
+        with ZipFile(path,'a') as z:
+            for name in ('runtime/python.exe','runtime/pythonw.exe','froggo.py'):
+                z.writestr('Froggo-'+v+'/'+name,'fixture')
         meta.update(size=path.stat().st_size,sha256=hashlib.sha256(path.read_bytes()).hexdigest())
         with patch('start_portable.validate',return_value=meta),patch('start_portable.subprocess.run'):
             new=start_portable.activate(self.root,state)
         self.assertEqual(new['active'],v)
-        self.assertEqual(start_portable.activate(self.root,new,True)['active'],updates.VERSION)
+        with patch.object(start_portable,'ROOT',self.root/v):
+            self.assertEqual(start_portable.activate(self.root,new,True)['active'],updates.VERSION)
+    def test_invalid_version_state(self):
+        path=self.root/'versions.json'
+        for raw in ('{', '[]', '{}','{"active":null,"previous":null}',
+                    '{"active":"0.3.1","previous":false}', '{"active":"../bad","previous":null}'):
+            path.write_text(raw)
+            with self.assertRaises(ValueError):
+                start_portable.read_state(self.root)
+
+    def test_missing_rollback_keeps_pointer(self):
+        state=dict(active=updates.VERSION,previous='0.3.2')
+        path=self.root/'versions.json'
+        path.write_text(json.dumps(state))
+        with self.assertRaises(ValueError):
+            start_portable.activate(self.root,state,True)
+        self.assertEqual(start_portable.read_state(self.root),state)
+
+    def test_rolled_back_update_is_not_downloaded_again(self):
+        runtime=self.root/'runtime'
+        runtime.mkdir()
+        (runtime/'python.exe').touch()
+        (self.root/'.froggo-updates'/'0.4.0').mkdir(parents=True)
+        response=json.dumps(dict(tag_name='v0.4.0',draft=False,prerelease=False))
+        with patch.object(updates,'ROOT',self.root), patch.object(updates,'base_folder',return_value=self.root), patch.object(updates,'fetch',return_value=response) as fetch:
+            report,available=updates.check_app(True)
+        self.assertTrue(available)
+        self.assertIn('Already installed',report)
+        fetch.assert_called_once()
+        self.assertFalse((self.root/'.froggo-updates'/'pending.json').exists())
+
+
+class SiteData(unittest.TestCase):
+    def test_exact_browser_origin(self):
+        from privacy import site_origin
+        cases=[
+            ('https://user:pass@shop.example:443/cart?item=1#fragment','https://shop.example'),
+            ('http://example.org:80/test','http://example.org'),
+            ('https://example.org:8443/p','https://example.org:8443'),
+            ('http://[::1]:8080/x','http://[::1]:8080'),
+            ('https://ex\u00e4mple.org/','https://xn--exmple-cua.org')]
+        for source,expected in cases:
+            self.assertEqual(bytes(site_origin(QUrl(source)).toEncoded()).decode(),expected)

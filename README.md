@@ -1,12 +1,21 @@
-# Froggo Browser 0.3.0 preview
+# Froggo Browser 0.3.1 preview branch
 
 An experimental, privacy-focused browser for Windows 10 and 11 x64, built with PySide6 and Qt WebEngine.
 
-## [Download Froggo for Windows](https://github.com/mooshs/Froggo/releases/tag/v0.3.0)
+## [Download the published 0.3.0 preview for Windows](https://github.com/mooshs/Froggo/releases/tag/v0.3.0)
 
 Choose **Froggo-0.3.0-Windows-x64.zip**, use **Extract All**, then double-click **Start Froggo.bat**. Python is included. The first launch downloads about 259 MB of Qt packages from PyPI and verifies them against bundled SHA-256 hashes. Keep at least 1 GB free. No administrator access or PyInstaller is required.
 
 Run CreateShortcuts.bat for optional shortcuts. The browser is unsigned and experimental. Avoid sensitive browsing. Back up your profile before upgrading. Close older versions, extract each new Windows release into a fresh folder and recreate shortcuts. Removing the extracted folder leaves the browser profile intact.
+
+## 0.3.1 branch fixes
+
+The 0.3.0 download above predates these fixes. To test this branch, follow the source checkout instructions below.
+
+- Fixed active-site data deletion with PySide6 6.12, including nonstandard ports and internationalized addresses.
+- Closed windows release their pages and stop writing session data while another window stays open.
+- Portable startup offers recovery when version metadata is unreadable. A rollback checks that the previous installation is present. Automatic checks skip versions already installed.
+- Run the regression suite from the source directory using the local virtual environment's Python for `-m unittest discover`, `smoke_privacy.py`, `smoke_power.py`, `smoke_windows.py` and `smoke_downloads.py`. The GUI checks use temporary profiles.
 
 ## 0.3.0 security and privacy preview
 
@@ -22,7 +31,7 @@ Created and maintained by [mooshs](https://github.com/mooshs) with development a
 
 ## v0.2.10 - Windows distribution
 
-The Windows ZIP includes the official [Python 3.15.2 x64 embedded runtime](https://www.python.org/downloads/release/python-3152/) and its license. A private packages folder keeps Qt separate from system Python. To build from source, download the Windows embeddable package (64-bit) from that release, then run `py -3 portable/build.py python-3.15.2-embed-amd64.zip Froggo-0.3.0-Windows-x64.zip`.
+The Windows ZIP includes the official [Python 3.15.2 x64 embedded runtime](https://www.python.org/downloads/release/python-3152/) and its license. A private packages folder keeps Qt separate from system Python. To build from source, download the Windows embeddable package (64-bit) from that release, then run `py -3 portable/build.py python-3.15.2-embed-amd64.zip Froggo-0.3.1-Windows-x64.zip`.
 
 ## Source checkout
 

@@ -58,6 +58,7 @@ class BrowserFeatures(PowerTools, Privacy):
         self.active_domains={key:self.domains[key] for key in self.enabled_sources() if key in self.domains}
         self.interceptor.set_phishing(entries if self.config['phishing_enabled'] else frozenset(),self.active_domains)
     def check_security(self,force=False):
+        if self.closing: return
         if self.private:
             if force: QMessageBox.information(self,'Private window','Check for updates from a normal profile window.'); return
             return
@@ -123,9 +124,9 @@ class BrowserFeatures(PowerTools, Privacy):
         self.restoring=False; self.schedule_session()
         self.tabs.currentChanged.connect(self.schedule_session); self.tabs.tabBar().tabMoved.connect(self.schedule_session)
     def schedule_session(self,*_):
-        if not self.private and not self.restoring: self.session_timer.start()
+        if not self.closing and not self.private and not self.restoring: self.session_timer.start()
     def persist_session(self):
-        if self.private or self.restoring: return
+        if self.closing or self.private or self.restoring: return
         if not self.config['restore_session']: self.config['session']=[]; self.config['session_active']=0
         else:
             entries=[]; active=0
@@ -138,6 +139,7 @@ class BrowserFeatures(PowerTools, Privacy):
         self.update_backup()
         self.save()
     def note_history(self,v,ok):
+        if self.closing: return
         if ok and not self.private and self.config['history_enabled']:
             new=append_history(self.config['history'],v.url().toString(),v.title())
             if new is not self.config['history']: self.config['history']=new; self.save()

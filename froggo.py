@@ -102,7 +102,7 @@ class TabSpacer(QWidget):
 
 class Browser(QMainWindow, BrowserFeatures):
     def __init__(self, private=False, search_preferences=None, appearance=None, sound_player=None, protection=None, profile_name="default"):
-        super().__init__(); self.private=private; self.children_windows=[]; self.key_actions={}
+        super().__init__(); self.private=private; self.closing=False; self.children_windows=[]; self.key_actions={}
         self.profile_name=profile_id(profile_name); self.base_data=Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)); self.data=profile_path(self.base_data,self.profile_name); self.data.mkdir(parents=True,exist_ok=True); self.check_actions={}
         self.config={'blocking':True,'https_only':True,'javascript':True,'sites':[],'bookmarks':[],'custom_rules':'','search_engine':DEFAULT_ENGINE,'custom_search':'','theme':DEFAULT_THEME,'ui_sounds':False,'scientist_sounds':False,'scientist_extreme':False,'filter_lists':['EasyList','EasyPrivacy','AdGuard DNS'],'filter_auto':True,'cosmetic':True, **copy.deepcopy(DEFAULTS)}
         if not private:
@@ -168,7 +168,7 @@ class Browser(QMainWindow, BrowserFeatures):
         self.action(scientist,'Scientist soundboard...',self.scientist_soundboard)
         self.action(scientist,'Stop sound',self.sounds.stop)
         options=self.tools.addMenu('Options'); self.action(options,'Search Engine...',self.search_options)
-        helpmenu=bar.addMenu('&Help'); self.action(helpmenu,'About Froggo',lambda:QMessageBox.about(self,'Froggo','Froggo 0.3.0\nChromium via Qt WebEngine\nClassic and modern themes with advanced ad and tracker filtering.\nExperimental browser; not independently security audited.'))
+        helpmenu=bar.addMenu('&Help'); self.action(helpmenu,'About Froggo',lambda:QMessageBox.about(self,'Froggo','Froggo 0.3.1\nChromium via Qt WebEngine\nClassic and modern themes with advanced ad and tracker filtering.\nExperimental browser; not independently security audited.'))
 
         nav=QToolBar('Standard Buttons'); nav.setMovable(False); self.addToolBar(nav)
         self.nav_icons=[]
@@ -419,6 +419,7 @@ class Browser(QMainWindow, BrowserFeatures):
         m.addSeparator(); self.action(m,'Settings',self.settings_dialog); self.action(m,'Protection status',self.show_protection_status); self.action(m,'Blocked request inspector',self.show_blocked); self.action(m,'Toggle site adblocking',self.toggle_site); self.action(m,'YouTube playback diagnostics',self.youtube_diagnostics); self.action(m,'Toggle YouTube compatibility mode (this tab)',self.toggle_youtube_compatibility); self.action(m,'Scientist soundboard',self.scientist_soundboard); self.action(m,'Developer tools',self.devtools); m.addSeparator(); self.action(m,'Exit',self.close)
 
     def auto_filters(self):
+        if self.closing: return
         if self.config['filter_auto']: self.refresh_filters(False)
     def refresh_filters(self,force=False):
         if self.private:
@@ -487,7 +488,7 @@ class Browser(QMainWindow, BrowserFeatures):
             if hasattr(A,key): s.setAttribute(getattr(A,key),value)
         s.setUnknownUrlSchemePolicy(QWebEngineSettings.UnknownUrlSchemePolicy.DisallowUnknownUrlSchemes)
     def save(self):
-        if self.private: return
+        if self.private or self.closing: return
         try:
             write_private(self.data/'settings.json.dpapi',self.config)
         except OSError as exc: self.notify(str(exc),5000)
@@ -665,24 +666,29 @@ class Browser(QMainWindow, BrowserFeatures):
         dialog=QDialog(self); dialog.setWindowTitle('Developer tools'); dialog.resize(900,600); layout=QVBoxLayout(dialog); dev=QWebEngineView(dialog); dev.setPage(QWebEnginePage(self.profile,dev)); layout.addWidget(dev); self.view().page().setDevToolsPage(dev.page()); dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose); dialog.show()
     def closeEvent(self,event):
         if self.download_jobs and QMessageBox.question(self,"Active downloads","Close Froggo and interrupt active downloads?")!=QMessageBox.StandardButton.Yes: event.ignore(); return
-        self.persist_session(); self.session_timer.stop(); self.sounds.stop()
+        self.session_timer.stop()
+        if not self.private and not self.config['clear_sessions_exit']:
+            self.persist_session()
+        self.sounds.stop()
         self.sleep_timer.stop()
         self.clear_on_exit()
+        self.closing=True
+        self.timer.stop()
+        self.youtube_timer.stop()
         if not self.private:
+            self.filter_timer.stop()
+            self.security_timer.stop()
             try: self.marker.unlink(missing_ok=True)
             except OSError: pass
         QApplication.instance().removeEventFilter(self)
-        # Dispose views before profile destruction.
-        for i in range(self.tabs.count()): self.tabs.widget(i).page().setDevToolsPage(None)
-        if self.private:
-            # Queue views before the window so pages release the off-record profile first.
-            self.timer.stop()
-            self.youtube_timer.stop()
-            for i in range(self.tabs.count()):
-                view = self.tabs.widget(i)
-                view.frog_recovery.navigation()
-                view.deleteLater()
-            self.deleteLater()
+        # A private child can keep the event loop running after this window closes.
+        # Release every page before its profile and reject late persistence callbacks.
+        for i in range(self.tabs.count()):
+            view = self.tabs.widget(i)
+            view.frog_recovery.navigation()
+            view.page().setDevToolsPage(None)
+            view.deleteLater()
+        self.deleteLater()
         super().closeEvent(event)
 
 if __name__=='__main__':

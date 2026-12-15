@@ -21,6 +21,17 @@ def cookie_allowed(request, restricted):
     return not (restricted and request.thirdParty)
 
 
+def site_origin(url):
+    # Build a fresh origin. QUrl.adjusted rejects UrlFormattingOption in PySide 6.12.
+    result=QUrl()
+    result.setScheme(url.scheme())
+    result.setHost(url.host())
+    default=443 if url.scheme()=='https' else 80
+    if url.port(default)!=default:
+        result.setPort(url.port())
+    return result
+
+
 class Privacy:
     def init_privacy(self):
         self.domains={}
@@ -110,12 +121,11 @@ class Privacy:
     def clear_current_site(self):
         view=self.view()
         url=view.url()
-        host=url.host()
+        host=url.host(QUrl.ComponentFormattingOption.FullyEncoded)
         if not host or url.scheme() not in ('https','http'):
             self.notify('Open a website to clear its data.',5000)
             return
-        origin=url.adjusted(QUrl.UrlFormattingOption.RemovePath|QUrl.UrlFormattingOption.RemoveQuery|
-                            QUrl.UrlFormattingOption.RemoveFragment|QUrl.UrlFormattingOption.RemoveUserInfo)
+        origin=site_origin(url)
         cookies=[]
         for cookie in self.cookie_index.values():
             domain=cookie.domain().lower()
@@ -133,7 +143,7 @@ class Privacy:
         import json
         code="""(()=>{if(location.origin!==ORIGIN)return false;
             try{localStorage.clear();sessionStorage.clear();return true}catch{return false}})()"""
-        code=code.replace('ORIGIN',json.dumps(origin.toString()))
+        code=code.replace('ORIGIN',json.dumps(origin.toString(QUrl.ComponentFormattingOption.FullyEncoded)))
         view.page().runJavaScript(code,QWebEngineScript.ScriptWorldId.ApplicationWorld.value,
             lambda ok:self.notify('Cookie deletion requested. '+('Web storage cleared.' if ok else 'Web storage could not be cleared.'),7000))
 
@@ -265,7 +275,7 @@ class Privacy:
         outer.addWidget(controls)
         if d.exec():
             values={k:b.isChecked() for k,b in checks.items() if b.isEnabled()}
-            if days.value() and (c['history_days']==0 or days.value()<c['history_days']):
+            if not self.private and days.value() and (c['history_days']==0 or days.value()<c['history_days']):
                 if QMessageBox.question(self,'Expire history','Permanently remove older history now?',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
                     d.deleteLater()
                     return

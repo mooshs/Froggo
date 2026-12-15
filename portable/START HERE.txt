@@ -1,4 +1,4 @@
-Froggo Browser 0.3.0   |   Windows 10/11 x64
+Froggo Browser 0.3.1   |   Windows 10/11 x64
 
 1. Extract the whole ZIP into a new writable folder you want to keep.
 2. Double-click Start Froggo.bat. No separate Python installation is needed.

@@ -14,7 +14,7 @@ from security_tools import fetch, version_tuple
 from subscriptions import HTTPSRedirect
 from release_key import PUBLIC_MODULUS
 
-VERSION='0.3.0'
+VERSION='0.3.1'
 ROOT=Path(__file__).resolve().parent
 REPO='https://github.com/mooshs/Froggo'
 API='https://api.github.com/repos/mooshs/Froggo/releases/latest'
@@ -76,6 +76,9 @@ def check_app(install=False,cancel=None):
         return message,True
     directory=base_folder()/'.froggo-updates'
     directory.mkdir(exist_ok=True)
+    # Keep a deliberate rollback in effect instead of restaging the same version.
+    if (directory/version).exists():
+        return message+' Already installed. Use Rollback.bat to switch back.',True
     url=REPO+'/releases/download/'+tag+'/'
     document=json.loads(fetch(url+'Froggo-update.json',8192))
     metadata=validate(document,version,VERSION)

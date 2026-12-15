@@ -122,8 +122,8 @@ def check():
         wait(100)
         assert not w.marker.exists()
         print('Pin, mute, wake and session storage OK')
-        for i in range(w.tabs.count()): w.tabs.widget(i).deleteLater()
-        w.deleteLater()
+        from shiboken6 import isValid
+        assert not isValid(w)
         wait(300)
         # Simulate an unclean shutdown with a stale primary session.
         (base/'session-open').write_text('open')
@@ -145,8 +145,7 @@ def check():
         restored.config['restore_session']=False
         restored.close()
         assert not restored.backup.exists() and not restored.previous.exists()
-        for i in range(restored.tabs.count()): restored.tabs.widget(i).deleteLater()
-        restored.deleteLater()
+        assert restored.closing
         wait(300)
         print('Autocomplete, simulated crash recovery, flags and cleanup OK')
 
