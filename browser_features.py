@@ -19,12 +19,13 @@ def register_home_scheme():
     QWebEngineUrlScheme.registerScheme(scheme)
 
 class HomeHandler(QWebEngineUrlSchemeHandler):
-    def __init__(self,browser): super().__init__(browser.profile); self.browser=browser
+    def __init__(self,browser): super().__init__(browser); self.browser=browser
     def requestStarted(self,job):
         if job.requestUrl().toString()!=HOME:
             job.fail(QWebEngineUrlRequestJob.Error.UrlNotFound); return
         c=self.browser.config
-        payload=home_html(c['theme'],c['bookmarks'],c['wallpaper'],c['quick_links']).encode('utf-8')
+        from froggo_tools import widgets
+        payload=home_html(c['theme'],c['bookmarks'],c['wallpaper'],c['quick_links'],widgets(c,self.browser.interceptor.total())).encode('utf-8')
         buffer=QBuffer(job); buffer.setData(payload); buffer.open(QIODevice.OpenModeFlag.ReadOnly); job.reply(b'text/html',buffer)
 
 class SecuritySignals(QObject):
@@ -114,7 +115,7 @@ class BrowserFeatures(PowerTools, Privacy):
             saved, active = self.recovery_tabs, self.recovery_active
         opened = []
         for entry in saved:
-            v=self.new_tab(entry['url'])
+            v=self.new_tab(entry['url'],container=entry.get('container',''))
             self.restore_flags(v,entry)
             opened.append(v)
         if saved:
@@ -134,12 +135,12 @@ class BrowserFeatures(PowerTools, Privacy):
                 v=self.tabs.widget(i); url=v.url().toString() or getattr(v,'frog_pending_url','')
                 if session_url(url):
                     if i==self.tabs.currentIndex(): active=len(entries)
-                    entries.append(tab_record(url,v.frog_group,v.pinned,v.page().isAudioMuted()))
+                    entries.append(tab_record(url,v.frog_group,v.pinned,v.page().isAudioMuted(),v.container))
             if getattr(self,'pane',None):
                 _,v,i=self.pane
                 url=v.url().toString()
                 if session_url(url):
-                    entries.insert(i,tab_record(url,v.frog_group,v.pinned,v.page().isAudioMuted()))
+                    entries.insert(i,tab_record(url,v.frog_group,v.pinned,v.page().isAudioMuted(),v.container))
                     if i<=active: active+=1
             self.config['session'], self.config['session_active'] = session_snapshot(entries, active)
         self.update_backup()
@@ -168,17 +169,17 @@ class BrowserFeatures(PowerTools, Privacy):
         self.buttons(layout,[('Open selected',lambda:open_item(listing.currentItem()) if listing.currentItem() else None),('Clear history',clear),('Close',d.accept)]); d.exec()
     def remember_closed(self,v):
         url=v.url().toString() or getattr(v,'frog_pending_url','')
-        if session_url(url): self.closed_tabs.insert(0,tab_record(url,v.frog_group,v.pinned,v.page().isAudioMuted())); del self.closed_tabs[30:]
+        if session_url(url): self.closed_tabs.insert(0,tab_record(url,v.frog_group,v.pinned,v.page().isAudioMuted(),v.container)); del self.closed_tabs[30:]
     def reopen_closed(self):
         if not self.closed_tabs: self.notify('No recently closed tabs',3000); return
-        x=self.closed_tabs.pop(0); v=self.new_tab(x['url']); self.restore_flags(v,x); self.order_tabs(); self.schedule_session()
+        x=self.closed_tabs.pop(0); v=self.new_tab(x['url'],container=x.get('container','')); self.restore_flags(v,x); self.order_tabs(); self.schedule_session()
     def recent_menu(self):
         self.recent_menu_widget.clear()
         for x in self.closed_tabs:
             self.action(self.recent_menu_widget,x['url'][:100],lambda _=False,e=x:self.reopen_entry(e))
         if not self.closed_tabs: self.recent_menu_widget.addAction('(Empty)').setEnabled(False)
     def reopen_entry(self,e):
-        if e in self.closed_tabs: self.closed_tabs.remove(e); v=self.new_tab(e['url']); self.restore_flags(v,e); self.order_tabs(); self.schedule_session()
+        if e in self.closed_tabs: self.closed_tabs.remove(e); v=self.new_tab(e['url'],container=e.get('container','')); self.restore_flags(v,e); self.order_tabs(); self.schedule_session()
     def tab_context(self,pos):
         i=self.tabs.tabBar().tabAt(pos)
         self.tab_menu(i,self.tabs.tabBar().mapToGlobal(pos))

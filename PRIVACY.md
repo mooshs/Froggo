@@ -1,6 +1,12 @@
 # Froggo privacy policy
 
-Applies to the 0.3.x Windows releases and 0.4.0 development builds. Froggo is an experimental browser maintained by [mooshs](https://github.com/mooshs). It has no Froggo-operated telemetry, account sync or remote history service. It is not an anonymity tool.
+Applies to the 0.3.x Windows releases and 0.4.0 through 0.5.0 development builds. Froggo is an experimental browser maintained by [mooshs](https://github.com/mooshs). It has no Froggo-operated telemetry, account sync or remote history service. It is not an anonymity tool.
+
+## New in 0.5.0
+
+Container web data is stored in separate Qt profiles under containers in the current profile directory. Container names are not an access control. Browser preferences, browsing history, bookmarks, downloads and manually saved logins are shared in a normal profile. Private containers use off-the-record profiles. Clear site data acts on the selected container. Closing tabs does not delete persistent container data.
+
+Translation shares a page address, including its path, with Google only after confirmation. Never send confidential addresses. Optional previews hold page images in memory. Optional banner rejection clicks known refusal controls on supported sites. Requested login filling exposes the selected credentials to scripts on that page. Encrypted exports use Windows account protection. A selected startup WAV is copied to the profile. Pet state is saved in browser preferences.
 
 ## New in 0.4.0
 

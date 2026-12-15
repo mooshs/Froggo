@@ -1,23 +1,39 @@
-# Froggo Browser 0.4.0 development build
+# Froggo Browser 0.5.0 development build
+
+## Changes in 0.5.0
+
+Right-click **+** or press **Ctrl+Alt+N** to open a container. Choose Work, Gaming, Banking, Shopping, Social or create a name. Right-click a web tab to open a copy of its address in another container. The colored label beside the address identifies your container. Ordinary new tabs use Default.
+
+Each container has a separate Qt profile for cookies, cache and web storage. Tabs with the same container share that data. Private containers live only in the private window. History, bookmarks, browser preferences, download records and the password vault are shared within a normal Froggo profile. Popups, workspace snapshots and restored tabs retain their container. Extensions run on Default tabs only. Compatible extensions can open their local options pages.
+
+Press **Ctrl+K** to search commands.
+
+- **Privacy and performance** controls automatic memory saving, hover previews, banner rejection and tracker sounds. Under memory pressure, eligible background tabs idle for a minute can freeze. Pinned, audible, loading and active tabs are excluded. Previews are optional in-memory snapshots. Recognized HTTPS cookie banners are checked for explicit refusal controls for about ten seconds. This cannot cover every banner.
+- **Translate page** asks before sending a public HTTPS address to Google Translate. The address path is shared. Query and fragment are removed. Private or authenticated content may not translate.
+- **Passwords** can generate a 24-character password or fill a selected saved login on request. The form must be a visible, same-origin HTTPS POST login in the main document. Froggo does not submit the form.
+- **Export preferences and bookmarks** saves a Windows account encrypted DPAPI file with bookmarks and selected preferences. It excludes logins, sessions, extensions and history. There is no cross-device import wizard.
+- **Annotate screenshot** adds rectangles, arrows, text and solid covers before saving a PNG. Undo with Ctrl+Z.
+- **Home widgets** lets you enable the local date, statistics and a pet frog. Select Froggo home in that dialog to see the widgets. Feed, play with and rename the frog. Food and play levels drop over a day.
+- **Startup sound** accepts a local PCM WAV up to ten seconds and 4 MiB. Optional scientist reactions to blocked cross-site pings respect in-page sound preferences and a 30-second cooldown.
 
 ## Changes in 0.4.0
 
-Open **More tools ? Extensions**, **Tools ? Extensions** or type `froggo://extensions`. Choose a local ZIP or folder with manifest.json at its root. Review site access, content script matches and permissions. Installed extensions start disabled. Click **Enable** and reload affected tabs. Pin extensions with an action popup to the address toolbar. Disable or remove extensions from the same window.
+Open **More tools > Extensions**, **Tools > Extensions** or type `froggo://extensions`. Choose a local ZIP or folder with manifest.json at its root. Review site access, content script matches and permissions. Installed extensions start disabled. Click **Enable** and reload affected tabs. Pin extensions with an action popup to the address toolbar. Disable or remove extensions from the same window.
 
 Only compatible Manifest V3 extensions work. There is no Chrome Web Store integration, CRX installer, publisher verification or extension update service. Qt API support varies. Private windows exclude extensions. Installation copies up to 5,000 files and 64 MiB per extension. Changed extension files require manual review before re-enabling. Use only code you trust.
 
-Open **More tools ? Browser tools** or the classic **Tools** menu for these features.
+Open **More tools > Browser tools** or the classic **Tools** menu for these features.
 
 - Search tab titles and URLs with Ctrl+Shift+A. Task manager shows per-renderer memory and lifecycle state and lets you close tabs. Shared processes may appear more than once.
 - Save named workspace snapshots of web addresses. Opening a snapshot adds tabs. Private snapshots last for the window only.
 - Split view moves the current tab to the right. Picture in picture floats it above the browser and focuses an eligible video in the main document. It falls back to the whole page for unsupported players. Close the panel to restore the tab. The main address bar controls the main pane.
 - Save a full-page PNG. Keep the tab visible and still during capture. Fixed elements can repeat and dynamic content can change. The limit is 32 megapixels or 30,000 pixels per side.
-- Manually save, view and delete HTTPS logins with Windows account encryption. No autofill, password import or sync.
+- Manually save, view and delete HTTPS logins with Windows account encryption. No password import or sync.
 - Edit colors per theme or assign actions to four right-drag gestures. Drag at least 60 pixels. Gestures are off by default.
 
 The local Froggo home page has a hopping frog that respects reduced motion. Normal scientist reactions include failed loads when page reactions are enabled. Closing a tab retains its separate randomized scream.
 
-The download below is the previous public release.
+The download below is the last public release, without the development features above.
 
 An experimental, privacy-focused browser for Windows 10 and 11 x64, built with PySide6 and Qt WebEngine.
 

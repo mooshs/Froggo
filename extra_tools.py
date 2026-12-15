@@ -114,7 +114,7 @@ class DesktopTools:
             rows.clear()
             for i in range(self.tabs.count()):
                 v = self.tabs.widget(i)
-                label = (v.title() or 'New tab')+'   '+v.url().toDisplayString()
+                label = ('['+v.container+'] ' if v.container else '')+(v.title() or 'New tab')+'   '+v.url().toDisplayString()
                 if search.text().casefold() not in label.casefold():
                     continue
                 if tasks:
@@ -160,10 +160,11 @@ class DesktopTools:
             if name in spaces and QMessageBox.question(self,'Replace workspace','Overwrite this snapshot?',
                     QMessageBox.Yes|QMessageBox.No,QMessageBox.No)!=QMessageBox.Yes:
                 return
-            urls = [self.tabs.widget(i).url() for i in range(self.tabs.count())]
+            views = [self.tabs.widget(i) for i in range(self.tabs.count())]
             if self.pane:
-                urls.insert(self.pane[2],self.pane[1].url())
-            spaces[name] = [u.toString() for u in urls if u.scheme() in ('http','https') and not u.userInfo()]
+                views.insert(self.pane[2],self.pane[1])
+            spaces[name] = [dict(url=v.url().toString(),container=v.container) if v.container else v.url().toString()
+                            for v in views if v.url().scheme() in ('http','https') and not v.url().userInfo()]
         else:
             if not spaces:
                 self.notify('Save a workspace first.',4000)
@@ -172,9 +173,16 @@ class DesktopTools:
             if not ok:
                 return
             if action=='Open workspace':
-                for url in spaces[name]:
-                    if QUrl(url).scheme() in ('http','https'):
-                        self.new_tab(url)
+                from browser_data import valid_container
+                for item in spaces[name]:
+                    if isinstance(item,dict) and valid_container(item.get('container')):
+                        url,container=item.get('url'),item['container']
+                    elif isinstance(item,str):
+                        url,container=item,''
+                    else:
+                        continue
+                    if isinstance(url,str) and QUrl(url).scheme() in ('http','https'):
+                        self.new_tab(url,container=container)
                 return
             if QMessageBox.question(self,'Delete workspace','Delete the selected snapshot?',
                     QMessageBox.Yes|QMessageBox.No,QMessageBox.No)!=QMessageBox.Yes:
@@ -307,13 +315,17 @@ class DesktopTools:
         path = self.data/'passwords.dpapi'
         try:
             entries = read_private(path) if path.exists() else {}
-            action,ok = QInputDialog.getItem(self,'Passwords','Windows account encryption. No automatic form filling.',
-                ['Add login','Show password','Delete login'],0,False)
+            from froggo_tools import generate_password
+            from power_tools import origin as site_origin
+            import json
+            action,ok = QInputDialog.getItem(self,'Passwords','Windows account encryption. Fill only on request.',
+                ['Fill login','Add login','Generate and save','Show password','Delete login'],0,False)
             if not ok:
                 return
-            if action=='Add login':
-                url = self.view().url()
-                if url.scheme()!='https' or not url.host():
+            if action in ('Add login','Generate and save','Fill login'):
+                view=self.view()
+                url = view.url()
+                if not site_origin(url):
                     self.notify('Open the HTTPS site first.',4000)
                     return
                 origin = QUrl()
@@ -321,6 +333,22 @@ class DesktopTools:
                 origin.setHost(url.host())
                 origin.setPort(url.port())
                 site = bytes(origin.toEncoded()).decode()
+                if action=='Fill login':
+                    from froggo_tools import FILL
+                    prefix=site+'  /  '
+                    users=[key[len(prefix):] for key in entries if key.startswith(prefix)]
+                    if not users:
+                        self.notify('No saved logins for this exact site.',4000)
+                        return
+                    user,ok=QInputDialog.getItem(self,'Fill login',site+'  /  '+(view.container or 'Default')+
+                        '\nThis page will be able to read your login. Choose an account.',users,0,False)
+                    if not ok or self.view() is not view or view.url()!=url:
+                        return
+                    payload=json.dumps([site_origin(url),user,entries[prefix+user]])
+                    view.page().runJavaScript('('+FILL+')('+payload+')',1,
+                        lambda result:self.notify('Login filled. Review before submitting.' if result else
+                            'No eligible same-site login form found.',5000) if isValid(self) else None)
+                    return
                 user,ok = QInputDialog.getText(self,'Add login',site+'  /  Username')
                 if not ok or not user:
                     return
@@ -328,7 +356,11 @@ class DesktopTools:
                 if key in entries and QMessageBox.question(self,'Replace login','Replace saved password?',
                         QMessageBox.Yes|QMessageBox.No,QMessageBox.No)!=QMessageBox.Yes:
                     return
-                secret,ok = QInputDialog.getText(self,'Add login','Password',QLineEdit.Password)
+                if action=='Generate and save':
+                    secret,ok=QInputDialog.getText(self,'Generated password','Review and save this generated password',
+                        QLineEdit.Normal,generate_password())
+                else:
+                    secret,ok = QInputDialog.getText(self,'Add login','Password',QLineEdit.Password)
                 if not ok or not secret:
                     return
                 entries[key] = secret
@@ -355,7 +387,10 @@ class DesktopTools:
         except (ValueError,OSError) as exc:
             QMessageBox.warning(self,'Password storage',str(exc))
 
-    def screenshot(self):
+    def annotate_page(self):
+        self.screenshot(True)
+
+    def screenshot(self,markup=False):
         if self.capturing:
             return
         path,_ = QFileDialog.getSaveFileName(self,'Save full page','Froggo.png','PNG (*.png)')
@@ -398,6 +433,11 @@ class DesktopTools:
                 painter.end()
             point = next(points,None)
             if point is None:
+                if markup:
+                    from annotations import annotate
+                    if not annotate(self,image):
+                        finish('Screenshot cancelled.')
+                        return
                 finish('Screenshot saved.' if image.save(path,'PNG') else 'Could not save screenshot.')
                 return
             self.cx,self.cy = point

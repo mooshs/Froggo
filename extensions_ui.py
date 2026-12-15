@@ -8,7 +8,7 @@ import zlib
 from PySide6.QtWebEngineCore import QWebEnginePage
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtWidgets import (QDialog, QFileDialog, QHBoxLayout, QLabel,
     QListWidget, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout)
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -136,7 +136,7 @@ class Extensions(QDialog):
         self.setWindowTitle('Extensions')
         self.resize(620, 490)
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel('Manifest V3  /  This profile only  /  Disabled in private windows'))
+        layout.addWidget(QLabel('Manifest V3  /  Default tabs only  /  Disabled in private windows'))
         self.rows = QListWidget()
         layout.addWidget(self.rows)
         self.details = QPlainTextEdit(readOnly=True)
@@ -157,6 +157,7 @@ class Extensions(QDialog):
         self.folder = button('Install folder', lambda: self.choose(True))
         self.toggle = button('Enable', self.switch)
         self.pin = button('Pin', self.pin_action)
+        self.options = button('Options',self.open_options)
         self.remove = button('Remove', self.uninstall)
         self.rows.currentRowChanged.connect(self.select)
         self.manager.loadFinished.connect(self.loaded)
@@ -199,19 +200,46 @@ class Extensions(QDialog):
                 action.setToolTip('Extension: '+e.name())
                 action.triggered.connect(lambda checked=False, ext=e: self.popup(ext))
                 self.pins.append(action)
+        self.sync_pins()
+
+    def sync_pins(self):
+        current=self.browser.view()
+        for pin in self.pins:
+            pin.setVisible(bool(current and not current.container))
+
+    def options_url(self,e):
+        try:
+            manifest=json.loads((Path(e.path())/'manifest.json').read_text('utf-8-sig'))
+            ui=manifest.get('options_ui',{})
+            code=ui.get('page') or manifest.get('options_page')
+            if isinstance(code,str) and code and QUrl(code).isRelative() and not code.startswith(('/','\\')):
+                base=QUrl('chrome-extension://'+e.id()+'/')
+                result=base.resolved(QUrl(code))
+                if result.host()==e.id() and result.scheme()==base.scheme():
+                    return result
+        except (ValueError,OSError,AttributeError,RecursionError):
+            pass
+        return None
+
+    def open_options(self):
+        e=self.current()
+        if e and e.isEnabled() and self.options_url(e):
+            self.popup(e,self.options_url(e))
 
     def popup_url(self,e):
         url = e.actionPopupUrl()
         return url if url.scheme()=='chrome-extension' and url.host()==e.id() else None
 
-    def popup(self,e):
+    def popup(self,e,options=None):
         dialog = QDialog(self.browser)
         dialog.setWindowTitle('Extension | '+e.name())
         view = QWebEngineView(dialog)
         view.setPage(ExtensionPage(self.browser,e.id(),view))
         QVBoxLayout(dialog).addWidget(view)
         dialog.resize(420,500)
-        view.load(self.popup_url(e))
+        if options:
+            dialog.resize(720,540)
+        view.load(options or self.popup_url(e))
         dialog.exec()
         dialog.deleteLater()
 
@@ -219,6 +247,7 @@ class Extensions(QDialog):
         e = self.current()
         for b in (self.toggle,self.remove,self.pin):
             b.setEnabled(bool(e) and not self.pending)
+        self.options.setEnabled(bool(e and e.isEnabled() and self.options_url(e)) and not self.pending)
         self.details.clear()
         if not e:
             self.details.setPlainText('Choose a trusted local ZIP or folder containing manifest.json.')

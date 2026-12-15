@@ -4,6 +4,7 @@ POOLS = {
     'greeting': ('hello', 'ahfreeman', 'greetings', 'goodtoseeyou'),
     'navigate': ('fascinating', 'howinteresting', 'analysis', 'ofcourse', 'yesletsgo', 'letsgo', 'correcttheory'),
     'close_tab': ('scream01', 'scream06', 'scream14'),
+    'tracker': ('thatsodd','dontgothere','improbable'),
     'blocked_on': ('absolutely', 'allnominal', 'ipredictedthis'),
     'blocked_off': ('cantbeserious', 'ridiculous', 'reconsider', 'youinsane'),
     'invalid_address': ('thatsodd', 'improbable', 'whyaskme', 'nooo'),
@@ -20,7 +21,7 @@ POOLS.update({
     'switch_tab': ('hello','howinteresting','ofcourse'),
 })
 # Distinct page events can be disabled without changing browser chrome sounds.
-PAGE_EVENTS = frozenset(('page_interaction','page_navigate','load_ok','load_failed'))
+PAGE_EVENTS = frozenset(('tracker','page_interaction','page_navigate','load_ok','load_failed'))
 POOLS['page_interaction'] = POOLS['interaction']
 POOLS['page_navigate'] = POOLS['navigate']
 for event, candidates in {
@@ -37,7 +38,7 @@ for event, candidates in {
     'download': ('runtest','asexpected','nodoubt'),
 }.items():
     POOLS[event] = tuple(dict.fromkeys((*POOLS[event], *(n for n in candidates if n in CLIPS))))
-NORMAL_EVENTS = frozenset(('crash','download_failed','load_failed','greeting','navigate','close_tab','blocked_on','blocked_off','invalid_address','page_navigate'))
+NORMAL_EVENTS = frozenset(('tracker','crash','download_failed','load_failed','greeting','navigate','close_tab','blocked_on','blocked_off','invalid_address','page_navigate'))
 
 def automatic_enabled(theme, enabled):
     # Kept compatible with older callers; theme is now cosmetic only.

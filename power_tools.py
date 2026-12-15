@@ -1,4 +1,4 @@
-﻿"""Power-user controls shared by normal and private browser windows."""
+"""Power-user controls shared by normal and private browser windows."""
 from profile_crypto import read_private, write_private
 import json
 import time
@@ -162,6 +162,10 @@ class PowerTools:
 
     def sleep_idle(self):
         minutes = self.config['sleep_minutes']
+        if self.config.get('auto_memory'):
+            from froggo_tools import memory_pressure
+            if memory_pressure():
+                minutes=1
         if minutes <= 0 or self.download_jobs:
             return
         now = time.monotonic()
@@ -208,6 +212,8 @@ class PowerTools:
         self.action(menu,'Unpin tab' if v.pinned else 'Pin tab',lambda:self.toggle_pin(v))
         self.action(menu,'Unmute tab' if v.page().isAudioMuted() else 'Mute tab',
                     lambda:v.page().setAudioMuted(not v.page().isAudioMuted()))
+        if v.url().scheme() in ('http','https') and not v.url().userInfo():
+            self.action(menu,'Open copy in container...',lambda:self.pick_container(v.url().toString()))
         self.action(menu,'Assign tab group...',lambda:self.assign_group(v))
         self.action(menu,'Remove from group',lambda:self.set_group(v,''))
         self.action(menu,'Tab groups...',self.groups_manager)
@@ -267,7 +273,7 @@ class PowerTools:
         if QMessageBox.question(self,'Session backup',f'Open {len(tabs)} saved tabs alongside current tabs?') == QMessageBox.StandardButton.Yes:
             opened = []
             for entry in tabs:
-                v = self.new_tab(entry['url'])
+                v = self.new_tab(entry['url'],container=entry.get('container',''))
                 self.restore_flags(v,entry)
                 opened.append(v)
             self.order_tabs()
@@ -352,11 +358,15 @@ class PowerTools:
             return el ? el.innerText.slice(0,500000) : '';})()""",QWebEngineScript.ScriptWorldId.ApplicationWorld.value,show)
 
     def apply_keys(self):
+        # Existing custom bindings take priority over defaults added in a later version.
+        saved=self.config['shortcuts']
+        reserved={QKeySequence(value).toString() for name,value in saved.items()
+                  if name in self.key_actions and isinstance(value,str) and value}
         for label,(action,default) in self.key_actions.items():
-            key = self.config['shortcuts'].get(label,default)
+            key = saved.get(label,'' if QKeySequence(default).toString() in reserved else default)
             action.setShortcut(QKeySequence(key if isinstance(key,str) else default))
         shortcut = self.key_actions['New tab'][0].shortcut().toString()
-        self.new_tab_button.setToolTip('New tab' + (f' ({shortcut})' if shortcut else ''))
+        self.new_tab_button.setToolTip('New tab' + (f' ({shortcut})' if shortcut else '')+' | Right-click for containers')
 
     def customize(self):
         d,layout = dialog(self,'Customize Froggo')
@@ -365,7 +375,11 @@ class PowerTools:
         keys = QWidget()
         form = QFormLayout(keys)
         edits = {}
-        tabs.addTab(keys,'Keyboard')
+        from PySide6.QtWidgets import QScrollArea
+        scroll=QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(keys)
+        tabs.addTab(scroll,'Keyboard')
         for label,(action,default) in self.key_actions.items():
             edit = QKeySequenceEdit(action.shortcut())
             edit.setMaximumSequenceLength(1)
@@ -452,6 +466,11 @@ class PowerTools:
         use = QCheckBox('Use Froggo home for new tabs and Home')
         use.setChecked(self.config['new_tab_mode']=='Froggo home')
         layout.addWidget(use)
+        widgets={}
+        for key,title in [('home_date','Local date'),('home_stats','Blocking and favorites totals'),('home_pet','Pet frog')]:
+            widgets[key]=QCheckBox(title)
+            widgets[key].setChecked(self.config[key])
+            layout.addWidget(widgets[key])
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok|QDialogButtonBox.StandardButton.Cancel)
         layout.addWidget(buttons)
         buttons.rejected.connect(d.reject)
@@ -466,6 +485,7 @@ class PowerTools:
                     QMessageBox.warning(d,'Shortcut','Enter up to 12 shortcuts with valid HTTPS addresses.')
                     return
                 result.append(dict(title=label.strip() or url,url=url))
+            self.config.update({key:box.isChecked() for key,box in widgets.items()})
             self.config.update(quick_links=result,wallpaper=wallpaper.currentText())
             if use.isChecked():
                 self.config['new_tab_mode']='Froggo home'

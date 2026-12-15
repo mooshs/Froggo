@@ -5,7 +5,8 @@ from urllib.parse import urlsplit, urlunsplit
 from html.parser import HTMLParser
 from html import escape
 
-DEFAULTS = dict(history_days=0, clear_history_exit=False, clear_downloads_exit=False,
+DEFAULTS = dict(containers=[],reject_cookies=False,tab_previews=False,auto_memory=True,
+    tracker_sounds=False,home_date=False,home_stats=False,home_pet=False,frog_pet={},startup_sound=False,history_days=0, clear_history_exit=False, clear_downloads_exit=False,
     clear_sessions_exit=False, clear_cookies_exit=False, clear_cache_exit=False,
     restrict_third_party=False, global_privacy=False, tracking_mode='Standard',
     phishing_domains=False, malware_domains=False, warn_lookalikes=True,
@@ -85,14 +86,21 @@ def merge_bookmarks(existing, incoming):
             result.append(b)
     return result, skipped
 
-def tab_record(url, group='', pinned=False, muted=False):
+def valid_container(name):
+    return (isinstance(name,str) and 1<=len(name)<=24 and name[0].isalnum()
+            and name==name.strip() and name.casefold()!='default'
+            and all(c.isalnum() or c in ' -' for c in name))
+
+
+def tab_record(url, group='', pinned=False, muted=False, container=''):
     record = dict(url=url,group=str(group)[:40])
+    if valid_container(container): record['container']=container
     if pinned is True: record['pinned']=True
     if muted is True: record['muted']=True
     return record
 
 def clean_session(items):
-    return [tab_record(x['url'],x.get('group',''),x.get('pinned'),x.get('muted')) for x in items[:SESSION_LIMIT] if isinstance(x,dict) and session_url(x.get('url'))] if isinstance(items,list) else []
+    return [tab_record(x['url'],x.get('group',''),x.get('pinned'),x.get('muted'),x.get('container','')) for x in items[:SESSION_LIMIT] if isinstance(x,dict) and session_url(x.get('url')) and ('container' not in x or valid_container(x['container']))] if isinstance(items,list) else []
 
 def append_history(items,url,title,now=None):
     if not web_url(url): return items
@@ -135,13 +143,13 @@ WALLPAPERS = {
     'Midnight':'radial-gradient(ellipse at top,#39426f,transparent 70%),linear-gradient(#101726,#090c14)'
 }
 
-def home_html(theme,bookmarks,wallpaper='Theme',quick_links=None):
+def home_html(theme,bookmarks,wallpaper='Theme',quick_links=None,widgets=''):
     from themes import PALETTES, normalize_theme
     bg,panel,fg,accent,_,_,_,field,_=PALETTES[normalize_theme(theme)]
     background = WALLPAPERS.get(wallpaper,'none')
     bookmarks = valid_bookmarks(quick_links) or bookmarks
     links=''.join(f'<li><a href="{escape(b["url"],quote=True)}">{escape(b["title"])}</a></li>' for b in valid_bookmarks(bookmarks)[:12])
-    return f'''<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Froggo — New tab</title><style>html{{min-height:100%;background:{bg};background-image:{background};background-attachment:fixed}}body{{background:{panel};border-radius:18px;padding:28px;box-shadow:0 16px 48px #0003;color:{fg};font:16px Tahoma,Arial,sans-serif;margin:8vh auto;max-width:650px;padding:25px}}h1{{color:{fg};font-size:44px;margin-bottom:4px}}ul{{padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;list-style:none}}li a{{display:block;padding:16px;border-radius:9px;background:{field};overflow-wrap:anywhere}}li a:hover{{outline:2px solid {accent}}}section{{background:{panel};padding:22px;border:1px solid {accent}}}a{{color:{fg};text-decoration:underline}}li{{margin:12px 0}}small{{color:{fg}}}@media(prefers-reduced-motion:no-preference){{.frog{{display:inline-block;animation:hop 5s ease-in-out infinite}}@keyframes hop{{0%,80%,100%{{transform:translateY(0)}}90%{{transform:translateY(-12px) rotate(-6deg)}}}}}}</style></head><body><h1><span class="frog" aria-hidden="true">&#128056;</span> Froggo</h1><p>Classic browsing. Modern protection.</p><section><h2>{'Shortcuts' if quick_links else 'Favorites'}</h2><ul>{links or '<li>No favorites yet. Add some from the Favorites menu.</li>'}</ul><small>Use the address bar or search box to explore the web. Open Tools &gt; Customize Froggo home to edit shortcuts and wallpaper.</small></section></body></html>'''
+    return f'''<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Froggo — New tab</title><style>html{{min-height:100%;background:{bg};background-image:{background};background-attachment:fixed}}body{{background:{panel};border-radius:18px;padding:28px;box-shadow:0 16px 48px #0003;color:{fg};font:16px Tahoma,Arial,sans-serif;margin:8vh auto;max-width:650px;padding:25px}}h1{{color:{fg};font-size:44px;margin-bottom:4px}}ul{{padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;list-style:none}}li a{{display:block;padding:16px;border-radius:9px;background:{field};overflow-wrap:anywhere}}li a:hover{{outline:2px solid {accent}}}section{{background:{panel};padding:22px;border:1px solid {accent}}}a{{color:{fg};text-decoration:underline}}li{{margin:12px 0}}small{{color:{fg}}}@media(prefers-reduced-motion:no-preference){{.frog{{display:inline-block;animation:hop 5s ease-in-out infinite}}@keyframes hop{{0%,80%,100%{{transform:translateY(0)}}90%{{transform:translateY(-12px) rotate(-6deg)}}}}}}</style></head><body><h1><span class="frog" aria-hidden="true">&#128056;</span> Froggo</h1><p>Classic browsing. Modern protection.</p>{widgets}<section><h2>{'Shortcuts' if quick_links else 'Favorites'}</h2><ul>{links or '<li>No favorites yet. Add some from the Favorites menu.</li>'}</ul><small>Use the address bar or search box to explore the web. Open Tools &gt; Customize Froggo home to edit shortcuts and wallpaper.</small></section></body></html>'''
 
 def atomic_write(path,text):
     path=Path(path); path.parent.mkdir(parents=True,exist_ok=True)

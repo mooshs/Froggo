@@ -17,8 +17,10 @@ def check():
         assert not ui.items
         src=Path(data)/'demo.zip'
         with ZipFile(src,'w') as z:
-            z.writestr('manifest.json','{"manifest_version":3,"name":"Froggo test","version":"1.0","action":{"default_popup":"demo.html"}}')
+            z.writestr('manifest.json','{"manifest_version":3,"name":"Froggo test","version":"1.0","action":{"default_popup":"demo.html"},"permissions":["storage"],"options_ui":{"page":"prefs.html"}}')
             z.writestr('demo.html','<title>Demo</title><script src="demo.js"></script>')
+            z.writestr('prefs.html','<title>Options</title><script src="prefs.js"></script>')
+            z.writestr('prefs.js','chrome.storage.local.set({demo:"saved"}).then(()=>chrome.storage.local.get("demo")).then(x=>document.title=x.demo)')
             z.writestr('demo.js','document.title=chrome.runtime.getManifest().name')
         with patch.object(ui,'approve',return_value=False):
             ui.install(src)
@@ -42,6 +44,14 @@ def check():
         QTimer.singleShot(1200,inspect)
         ui.pins[0].trigger()
         assert titles==['Froggo test'],titles
+        assert ui.options.isEnabled()
+        QTimer.singleShot(1200,inspect)
+        ui.open_options()
+        assert titles[-1]=='saved',titles
+        w.new_tab(HOME,container='Work')
+        assert not ui.pins[0].isVisible()
+        w.close_tab(w.tabs.currentIndex())
+        assert ui.pins[0].isVisible()
         w.close()
         wait(500)
         w=Browser()

@@ -41,7 +41,7 @@ class FilterSignals(QObject):
 
 class Blocker(QWebEngineUrlRequestInterceptor):
     def __init__(self, parent=None):
-        super().__init__(parent); self.lock=threading.Lock(); self.count=0; self.log=deque(maxlen=250)
+        super().__init__(parent); self.lock=threading.Lock(); self.count=0; self.tracker_count=0; self.log=deque(maxlen=250)
         self.config=(Engine(''),frozenset(),True); self.phishing=frozenset(); self.domains={}; self.privacy=(False,False)
     def configure(self, engine, sites, enabled):
         with self.lock: self.config=(engine,frozenset(sites),enabled)
@@ -61,6 +61,7 @@ class Blocker(QWebEngineUrlRequestInterceptor):
             info.block(True)
             # Store only destination host and resource type, never query strings or full browsing URLs.
             with self.lock:
+                if strict_tracker(url,first,resource): self.tracker_count+=1
                 self.count+=1; self.log.append((host(url),resource,rule))
     def total(self):
         with self.lock: return self.count
@@ -76,6 +77,11 @@ class Page(QWebEnginePage):
     def acceptNavigationRequest(self,url,kind,is_main):
         scheme=url.scheme().lower()
         if scheme=='froggo':
+            if (is_main and kind==QWebEnginePage.NavigationType.NavigationTypeLinkClicked
+                    and self.url().toString()==HOME and url.toString() in
+                    ('froggo://pet/feed','froggo://pet/play','froggo://pet/name')):
+                QTimer.singleShot(0,self,lambda:self.window.pet(url.path()[1:],self.parent()))
+                return False
             return is_main and url.toString()==HOME
         if is_main and scheme not in ('https','http','about'):
             return False
@@ -95,7 +101,7 @@ class Page(QWebEnginePage):
         return accepted
     def createWindow(self, kind):
         # Only browser-engine approved user-initiated windows reach this when JS popups are disabled.
-        return self.window.new_tab().page()
+        return self.window.new_tab(container=self.parent().container).page()
 
 class TabSpacer(QWidget):
     def sizeHint(self):
@@ -103,7 +109,11 @@ class TabSpacer(QWidget):
 
 from extra_tools import DesktopTools, chrome
 
-class Browser(QMainWindow, BrowserFeatures, DesktopTools):
+from containers import Containers
+
+from froggo_tools import FroggoTools
+
+class Browser(QMainWindow, BrowserFeatures, DesktopTools, Containers, FroggoTools):
     def __init__(self, private=False, search_preferences=None, appearance=None, sound_player=None, protection=None, profile_name="default"):
         super().__init__(); self.private=private; self.closing=False; self.children_windows=[]; self.key_actions={}
         self.profile_name=profile_id(profile_name); self.base_data=Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)); self.data=profile_path(self.base_data,self.profile_name); self.data.mkdir(parents=True,exist_ok=True); self.check_actions={}
@@ -120,7 +130,7 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools):
         if private and search_preferences is not None:
             self.config['search_engine'], self.config['custom_search'] = search_preferences
         if private and protection is not None:
-            for key in ('blocking','https_only','javascript','sites','custom_rules','filter_lists','cosmetic','phishing_enabled','phishing_feed','scientist_volume','scientist_frequency','scientist_in_page','youtube_video_experimental','custom_sound_pack','new_tab_mode','new_tab_url','toolbar_hidden','toolbar_buttons','toolbar_order','shortcuts','vertical_tabs','autocomplete','sleep_minutes','wallpaper','phishing_domains','malware_domains','warn_lookalikes','risk_warnings','defender_scan','tracking_mode','restrict_third_party','global_privacy'):
+            for key in ('blocking','https_only','javascript','sites','custom_rules','filter_lists','cosmetic','phishing_enabled','phishing_feed','scientist_volume','scientist_frequency','scientist_in_page','youtube_video_experimental','custom_sound_pack','new_tab_mode','new_tab_url','toolbar_hidden','toolbar_buttons','toolbar_order','shortcuts','vertical_tabs','autocomplete','sleep_minutes','reject_cookies','auto_memory','wallpaper','phishing_domains','malware_domains','warn_lookalikes','risk_warnings','defender_scan','tracking_mode','restrict_third_party','global_privacy'):
                 value=protection[key]; self.config[key]=list(value) if isinstance(value,list) else value
         self.config['filter_lists']=[n for n in SOURCES if n in self.config['filter_lists']]
         self.config['sites']=[n for n in self.config['sites'] if isinstance(n,str)]
@@ -141,7 +151,8 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools):
             if self.profile is None:
                 raise RuntimeError('Cannot open this profile. Close any other Froggo windows using it.')
         self.profile.setPersistentPermissionsPolicy(QWebEngineProfile.PersistentPermissionsPolicy.AskEveryTime)
-        self.interceptor=Blocker(self.profile); self.profile.setUrlRequestInterceptor(self.interceptor)
+        self.contexts={'':self.profile}
+        self.interceptor=Blocker(self); self.profile.setUrlRequestInterceptor(self.interceptor)
         self.filter_cache=self.data/'filter_lists'; self.filter_signals=FilterSignals(self); self.filter_signals.finished.connect(self.filters_finished)
         self.filter_busy=False; self.filter_messages=[]; self.engine=None; self.filter_key=None
         self.init_features(); self.apply_rules(); self.apply_settings(); self.profile.downloadRequested.connect(self.download)
@@ -161,7 +172,10 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools):
         self.favs=bar.addMenu('F&avorites'); self.favs.aboutToShow.connect(self.populate_favs)
         self.tools=bar.addMenu('&Tools'); self.check_action(self.tools,'Ad and tracker blocking','blocking'); self.check_action(self.tools,'HTTPS-only mode','https_only'); self.check_action(self.tools,'Enable JavaScript','javascript'); self.action(self.tools,'Toggle blocking for this site',self.toggle_site); self.action(self.tools,'Edit custom blocking rules',self.edit_rules); self.action(self.tools,'Import filter list',self.import_rules); self.action(self.tools,'Clear cookies and cache',self.clear_data); self.action(self.tools,'Developer tools',self.devtools)
         self.action(self.tools,'Internet Options...',self.settings_dialog,'Ctrl+,'); self.action(self.tools,'Browsing history...',self.history_manager,'Ctrl+H'); self.action(self.tools,'Downloads...',self.download_manager,'Ctrl+J')
+        self.action(self.tools,'New container tab',self.container_tab,'Ctrl+Alt+N')
         self.action(self.tools,'Extensions...',self.show_extensions)
+        for label,command in self.new_commands():
+            self.action(self.tools,label,command,'Ctrl+K' if label=='Command palette' else None)
         for label,command in self.more_commands():
             self.action(self.tools,label,command,'Ctrl+Shift+A' if label=='Search tabs' else None)
         filters=self.tools.addMenu('Adblocking filters'); self.check_action(filters,'Experimental YouTube video-ad filtering','youtube_video_experimental'); self.action(filters,'YouTube playback diagnostics',self.youtube_diagnostics); self.action(filters,'Toggle YouTube compatibility mode (this tab)',self.toggle_youtube_compatibility); self.check_action(filters,'Cosmetic filtering','cosmetic'); self.check_action(filters,'Automatic list updates','filter_auto'); self.action(filters,'Filter subscriptions...',self.filter_options); self.action(filters,'Update filters now',lambda:self.refresh_filters(True)); self.action(filters,'Filter status',self.filter_status); self.action(filters,'Blocked request inspector',self.show_blocked)
@@ -180,7 +194,7 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools):
         self.action(scientist,'Scientist soundboard...',self.scientist_soundboard)
         self.action(scientist,'Stop sound',self.sounds.stop)
         options=self.tools.addMenu('Options'); self.action(options,'Search Engine...',self.search_options)
-        helpmenu=bar.addMenu('&Help'); self.action(helpmenu,'About Froggo',lambda:QMessageBox.about(self,'Froggo','Froggo 0.4.0\nChromium via Qt WebEngine\nClassic and modern themes with advanced ad and tracker filtering.\nExperimental browser; not independently security audited.'))
+        helpmenu=bar.addMenu('&Help'); self.action(helpmenu,'About Froggo',lambda:QMessageBox.about(self,'Froggo','Froggo 0.5.0\nChromium via Qt WebEngine\nClassic and modern themes with advanced ad and tracker filtering.\nExperimental browser; not independently security audited.'))
 
         nav=QToolBar('Standard Buttons'); nav.setMovable(False); self.addToolBar(nav)
         self.nav_icons=[]
@@ -202,6 +216,9 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools):
         addr.addWidget(self.app_menu_button)
         label=QLabel('Address'); label.setObjectName('toolbarLabel'); self.address_label=addr.addWidget(label)
         self.address.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.container_badge=addr.addWidget(QLabel())
+        self.container_badge.setVisible(False)
+        self.container_badge.defaultWidget().setAccessibleName('Current container')
         addr.addWidget(self.address)
         addr.addAction('Go', self.navigate)
         addr.addSeparator()
@@ -230,6 +247,8 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools):
             menu.aboutToShow.connect(lambda: self.play_sound('menu'))
         self.tabs.tabBarClicked.connect(lambda _index: self.play_sound('tab'))
         self.new_tab_button=QToolButton(self.tabs); self.new_tab_button.setObjectName('newTabButton'); self.new_tab_button.setText('+'); self.new_tab_button.setToolTip('New tab (Ctrl+T)'); self.new_tab_button.setAccessibleName('New tab'); self.new_tab_button.setFixedWidth(30); self.new_tab_button.clicked.connect(lambda:self.new_tab(self.home())); self.tab_space=TabSpacer(self.tabs)
+        self.new_tab_button.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.new_tab_button.customContextMenuRequested.connect(lambda _:self.container_tab())
         self.tabs.setCornerWidget(self.tab_space,Qt.Corner.TopRightCorner)
         self.strip=self.tabs.tabBar()
         self.strip.setExpanding(False)
@@ -244,6 +263,7 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools):
         self.power_menu(self.tools,True)
         self.setup_power()
         self.play_scientist('crash' if self.unclean else 'greeting')
+        self.setup_extras()
         self.start_session()
         if not self.private:
             QTimer.singleShot(2500,self.check_security); self.security_timer=QTimer(self); self.security_timer.timeout.connect(self.check_security); self.security_timer.timeout.connect(self.prune_history); self.security_timer.start(60*60*1000)
@@ -321,6 +341,7 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools):
         if allows_event(event, self.config['scientist_sounds'], extreme, self.config['scientist_in_page']):
             self.sounds.play_scientist(event, extreme=extreme)
     def eventFilter(self, obj, event):
+        if self.preview_event(obj,event): return True
         if self.desktop_event(obj,event): return True
         if self.app_menu.isVisible():
             if obj is self and event.type() in (QEvent.Type.Resize,QEvent.Type.Move):
@@ -437,14 +458,14 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools):
                  ('Recently closed tabs',self.recent_menu_widget)]
         if not self.private:
             history.append(('Open previous session',self.restore_backup))
-        page=[('Search tabs',self.search_tabs),('Find in page',key('Find in page')),('Reader mode',key('Reader mode')),None,
+        page=[('Translate page',self.translate_page),('Annotate screenshot',self.annotate_page),('Search tabs',self.search_tabs),('Find in page',key('Find in page')),('Reader mode',key('Reader mode')),None,
               ('Zoom in',key('Zoom in')),('Zoom out',key('Zoom out')),('Reset zoom',key('Reset zoom'))]
-        privacy=[('Privacy dashboard',self.privacy_dashboard),('Site permissions',self.permissions_dialog),
+        privacy=[('Privacy and performance',self.extra_options),('Export preferences and bookmarks',self.export_preferences),('Privacy dashboard',self.privacy_dashboard),('Site permissions',self.permissions_dialog),
                  None,('Protection status',self.show_protection_status),
                  ('Blocked requests',self.show_blocked),('Toggle site adblocking',self.toggle_site)]
-        customize=[('Themes',self.appearance_menu),('Tabs and address bar',self.tab_options),
+        customize=[('Startup sound',self.startup_options),('Themes',self.appearance_menu),('Tabs and address bar',self.tab_options),
                    ('Buttons and shortcuts',self.customize),('Froggo home',self.home_options)]
-        tools=[('Extensions',self.show_extensions),('Browser tools',self.more_commands()),('Tab groups',self.groups_manager),('Scientist soundboard',self.scientist_soundboard),
+        tools=[('Command palette',self.palette_search),('New container tab',self.container_tab),('Extensions',self.show_extensions),('Browser tools',self.more_commands()),('Tab groups',self.groups_manager),('Scientist soundboard',self.scientist_soundboard),
                ('YouTube',[('Playback diagnostics',self.youtube_diagnostics),
                            ('Toggle compatibility mode',self.toggle_youtube_compatibility)]),
                ('Developer tools',self.devtools)]
@@ -522,7 +543,9 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools):
         })()""" % json.dumps(selectors)
         v.page().runJavaScript(script,QWebEngineScript.ScriptWorldId.ApplicationWorld.value)
     def apply_settings(self):
-        s=self.profile.settings(); A=QWebEngineSettings.WebAttribute
+        for p in self.contexts.values(): self.configure_profile(p)
+    def configure_profile(self,p):
+        s=p.settings(); A=QWebEngineSettings.WebAttribute
         for key,value in [('JavascriptEnabled',self.config['javascript']),('JavascriptCanOpenWindows',False),('LocalContentCanAccessRemoteUrls',False),('LocalContentCanAccessFileUrls',False),('AllowRunningInsecureContent',False),('FullScreenSupportEnabled',False),('HyperlinkAuditingEnabled',False),('DnsPrefetchEnabled',False),('ScreenCaptureEnabled',False),('PluginsEnabled',False)]:
             if hasattr(A,key): s.setAttribute(getattr(A,key),value)
         s.setUnknownUrlSchemePolicy(QWebEngineSettings.UnknownUrlSchemePolicy.DisallowUnknownUrlSchemes)
@@ -532,8 +555,9 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools):
             write_private(self.data/'settings.json.dpapi',self.config)
         except OSError as exc: self.notify(str(exc),5000)
     def view(self): return self.tabs.currentWidget()
-    def new_tab(self,url=None):
-        v=QWebEngineView(); v.pinned=False; v.idle_since=None; v.frog_recovery=PlaybackRecovery(); v.frog_group=''; v.frog_pending_url=url or ''; v.setPage(Page(self,self.profile,v)); self.install_video_script(v.page()); idx=self.tabs.addTab(v,'New tab'); self.tabs.setCurrentIndex(idx)
+    def new_tab(self,url=None,*,container=''):
+        profile=self.profile_for(container)
+        v=QWebEngineView(); v.pinned=False; v.idle_since=None; v.frog_recovery=PlaybackRecovery(); v.frog_group=''; v.frog_pending_url=url or ''; v.container=container; v.setPage(Page(self,profile,v)); self.install_video_script(v.page()); idx=self.tabs.addTab(v,('['+container+'] ' if container else '')+'New tab'); self.tabs.setCurrentIndex(idx)
         v.page().renderProcessTerminated.connect(lambda status,code:self.renderer_exit(status))
         v.page().audioMutedChanged.connect(lambda _:self.tab_flags_changed(v))
         v.page().lifecycleStateChanged.connect(lambda _:self.title_changed(v,v.title()))
@@ -547,6 +571,7 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools):
                 if self.config['vertical_tabs'] and self.rows.item(index):
                     self.rows.item(index).setIcon(icon)
         v.iconChanged.connect(update_icon)
+        v.loadStarted.connect(lambda:setattr(v,'preview',None))
         v.loadStarted.connect(v.frog_recovery.navigation); v.loadFinished.connect(lambda ok:self.apply_cosmetics(v,ok)); v.loadFinished.connect(lambda ok:self.note_history(v,ok))
         self.play_scientist('new_tab')
         if url: v.setUrl(QUrl(url))
@@ -562,7 +587,7 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools):
     def title_changed(self,v,title):
         i=self.tabs.indexOf(v)
         if i>=0:
-            prefix = ('[Pin] ' if v.pinned else '') + ('[Muted] ' if v.page().isAudioMuted() else '')
+            prefix = (f'[{v.container}] ' if v.container else '') + ('[Pin] ' if v.pinned else '') + ('[Muted] ' if v.page().isAudioMuted() else '')
             if v.page().lifecycleState()==QWebEnginePage.LifecycleState.Frozen:
                 prefix += '[Zzz] '
             if v.frog_group: prefix += '['+v.frog_group+'] '
@@ -581,6 +606,9 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools):
     def sync(self,*_):
         v=self.view()
         if v is None:return
+        if self.extensions_ui: self.extensions_ui.sync_pins()
+        self.style_container(v)
+        self.container_badge.setVisible(bool(v.container))
         self.address.setText(v.url().toString()); self.setWindowTitle(f'{v.title() or "New tab"} - Froggo'+(' (Private)' if self.private else '')+(' ['+self.profile_name+']' if self.profile_name!='default' else '')); self.update_status()
     def show_extensions(self):
         if self.extensions_ui is None:
@@ -639,6 +667,7 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools):
         if self.last_notice: text+='\n\nLast browser notice: '+self.last_notice
         dialog=QMessageBox(self); dialog.setWindowTitle('Protection status'); dialog.setTextFormat(Qt.TextFormat.PlainText); dialog.setText(text); dialog.exec()
     def update_status(self):
+        if hasattr(self,'last_tracker'): self.tracker_feedback()
         v=self.view()
         if v is None:return
         name=host(v.url().toString()); exempt=any(name==s or name.endswith('.'+s) for s in self.config['sites'])
@@ -691,7 +720,10 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools):
         if ok:self.view().findText(text)
     def zoom(self,delta):self.view().setZoomFactor(max(.25,min(5,self.view().zoomFactor()+delta)))
     def clear_data(self):
-        if QMessageBox.question(self,'Clear data','Delete cookies and cached files for this profile?')==QMessageBox.StandardButton.Yes:self.profile.cookieStore().deleteAllCookies(); self.profile.clearHttpCache()
+        if QMessageBox.question(self,'Clear data','Delete cookies and cached files in the current container?')==QMessageBox.StandardButton.Yes:
+            profile=self.tab_profile(self.view())
+            profile.cookieStore().deleteAllCookies()
+            profile.clearHttpCache()
     def download(self,request):
         path,_=QFileDialog.getSaveFileName(self,'Save download',str(Path.home()/'Downloads'/Path(request.downloadFileName()).name))
         if not path:request.cancel(); return
@@ -709,7 +741,7 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools):
         w.destroyed.connect(lambda: self.children_windows.remove(w))
         w.show()
     def devtools(self):
-        dialog=QDialog(self); dialog.setWindowTitle('Developer tools'); dialog.resize(900,600); layout=QVBoxLayout(dialog); dev=QWebEngineView(dialog); dev.setPage(QWebEnginePage(self.profile,dev)); layout.addWidget(dev); self.view().page().setDevToolsPage(dev.page()); dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose); dialog.show()
+        dialog=QDialog(self); dialog.setWindowTitle('Developer tools'); dialog.resize(900,600); layout=QVBoxLayout(dialog); dev=QWebEngineView(dialog); dev.setPage(QWebEnginePage(self.tab_profile(self.view()),dev)); layout.addWidget(dev); self.view().page().setDevToolsPage(dev.page()); dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose); dialog.show()
     def closeEvent(self,event):
         if self.download_jobs and QMessageBox.question(self,"Active downloads","Close Froggo and interrupt active downloads?")!=QMessageBox.StandardButton.Yes: event.ignore(); return
         self.restore_pane()
@@ -718,6 +750,7 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools):
             self.persist_session()
         self.sounds.stop()
         self.sleep_timer.stop()
+        self.preview_timer.stop()
         self.clear_on_exit()
         self.closing=True
         self.timer.stop()

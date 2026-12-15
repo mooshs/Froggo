@@ -1,4 +1,4 @@
-﻿"""Froggo's native privacy dashboard and per-window privacy controls."""
+"""Froggo's native privacy dashboard and per-window privacy controls."""
 from pathlib import Path
 import threading
 from PySide6.QtCore import QTimer, Qt, QUrl, QObject, Signal
@@ -40,6 +40,7 @@ class Privacy:
         self.policy_signals.lists.connect(self.accept_domains)
         self.policy_signals.scan.connect(lambda text:self.notify(text,12000))
         self.cookie_index={}
+        self.cookie_indexes={self.profile:self.cookie_index}
         store=self.profile.cookieStore()
         store.cookieAdded.connect(self.remember_cookie)
         store.cookieRemoved.connect(self.forget_cookie)
@@ -76,12 +77,16 @@ class Privacy:
         self.domain_status='\n'.join(messages)
 
     def apply_privacy(self):
+        for p in self.contexts.values(): self.profile_privacy(p)
+
+    def profile_privacy(self,p):
+        self.banner_script(p)
         c=self.config
         strict=c['tracking_mode']=='Strict'
         restrict=c['restrict_third_party'] or strict
-        self.profile.cookieStore().setCookieFilter(lambda request:cookie_allowed(request,restrict))
+        p.cookieStore().setCookieFilter(lambda request:cookie_allowed(request,restrict))
         self.interceptor.privacy=(c['global_privacy'],strict)
-        scripts=self.profile.scripts()
+        scripts=p.scripts()
         for script in scripts.find('froggo-gpc'):
             scripts.remove(script)
         if c['global_privacy']:
@@ -107,15 +112,16 @@ class Privacy:
         c=self.config
         if c['clear_history_exit']:
             c['history']=[]
-            self.profile.clearAllVisitedLinks()
+            for p in self.contexts.values(): p.clearAllVisitedLinks()
         if c['clear_downloads_exit']: c['downloads']=[]
         if c['clear_sessions_exit']:
             c.update(session=[],session_active=0)
             for path in (self.previous,self.backup):
                 try: path.unlink(missing_ok=True)
                 except OSError as exc: QMessageBox.warning(self,'Session cleanup',str(exc))
-        if c['clear_cookies_exit']: self.profile.cookieStore().deleteAllCookies()
-        if c['clear_cache_exit']: self.profile.clearHttpCache()
+        for p in self.contexts.values():
+            if c['clear_cookies_exit']: p.cookieStore().deleteAllCookies()
+            if c['clear_cache_exit']: p.clearHttpCache()
         self.save()
 
     def clear_current_site(self):
@@ -127,7 +133,7 @@ class Privacy:
             return
         origin=site_origin(url)
         cookies=[]
-        for cookie in self.cookie_index.values():
+        for cookie in self.cookie_indexes[self.tab_profile(view)].values():
             domain=cookie.domain().lower()
             if host==domain.lstrip('.') or (domain.startswith('.') and host.endswith(domain)):
                 cookies.append(cookie)
@@ -138,7 +144,7 @@ class Privacy:
                 QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
             return
         if self.view() is not view or view.url()!=url: return
-        store=self.profile.cookieStore()
+        store=self.tab_profile(view).cookieStore()
         for cookie in cookies: store.deleteCookie(cookie,origin)
         import json
         code="""(()=>{if(location.origin!==ORIGIN)return false;
@@ -198,7 +204,7 @@ class Privacy:
         d.resize(660,510)
         outer=QVBoxLayout(d)
         c=self.config
-        outer.addWidget(QLabel(f'{self.interceptor.total():,} requests blocked  |  {len(self.cookie_index):,} cookies in memory  |  '
+        outer.addWidget(QLabel(f'{self.interceptor.total():,} requests blocked  |  {len(self.cookie_indexes[self.tab_profile(self.view())]):,} cookies in memory  |  '
                                +('Private window' if self.private else f"{len(c['history']):,} history entries")))
         tabs=QTabWidget()
         outer.addWidget(tabs)
