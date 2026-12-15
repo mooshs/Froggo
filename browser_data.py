@@ -13,7 +13,7 @@ DEFAULTS = dict(fast_new_tabs=True,containers=[],reject_cookies=False,tab_previe
     defender_scan=False, risk_warnings=True, auto_install=False,
     vertical_tabs=False, sleep_minutes=0, autocomplete=True, toolbar_order=[],
     shortcuts={}, site_prompts={}, quick_links=[], wallpaper='Theme',
-    history_enabled=True, restore_session=True, new_tab_mode='Google homepage', new_tab_url='', homepage_migrated=False,
+    history_enabled=True, restore_session=True, new_tab_mode='Froggo home',local_home_migrated=False,home_links=True, new_tab_url='', homepage_migrated=False,
     update_check=True, phishing_enabled=True, phishing_feed=False, scientist_volume=100,
     scientist_frequency=100, scientist_in_page=True, youtube_video_experimental=False, custom_sound_pack=False, toolbar_hidden=[], toolbar_buttons=[],
     downloads=[], history=[], session=[], session_active=0)
@@ -23,31 +23,28 @@ LOCAL_HOME = 'froggo://home/'
 HOME_MODES = ('Google homepage', 'Search provider', 'Custom URL', 'Froggo home')
 
 def resolve_new_tab(config):
-    if config.get('fast_new_tabs',True) and config.get('new_tab_mode','Google homepage')=='Google homepage':
+    if config.get('fast_new_tabs',True) and config.get('new_tab_mode','Froggo home')=='Google homepage':
         return LOCAL_HOME
     return resolve_home(config)
 
 
 def resolve_home(config):
     from search_engines import home_url
-    mode = config.get('new_tab_mode', 'Google homepage')
+    mode = config.get('new_tab_mode', 'Froggo home')
     if mode == 'Froggo home': return LOCAL_HOME
     if mode == 'Search provider': return home_url(config['search_engine'], config['custom_search'])
     if mode == 'Custom URL':
         url = config.get('new_tab_url', '')
         if web_url(url) and url.lower().startswith('https://'): return url
-    return GOOGLE_HOME
+    return GOOGLE_HOME if mode=='Google homepage' else LOCAL_HOME
 
 def migrate_home(config):
-    """One-time migration from the old local-home default; preserve other choices."""
-    if config.get('homepage_migrated'): return
-    if config.get('new_tab_mode') == 'Froggo home':
-        config['new_tab_mode'] = 'Google homepage'
-    if config.get('new_tab_mode') == 'Google homepage':
-        config['session'] = [dict(x, url=GOOGLE_HOME) if x['url'] == LOCAL_HOME else x
-                             for x in clean_session(config.get('session', []))]
-    config['homepage_migrated'] = True
-
+    # Retain explicit custom/provider choices and Google if fast tabs were disabled.
+    if config.get('local_home_migrated'): return
+    if config.get('new_tab_mode')=='Google homepage' and config.get('fast_new_tabs',True):
+        config['new_tab_mode']='Froggo home'
+    config['local_home_migrated']=True
+    config['homepage_migrated']=True
 
 def profile_id(name):
     if not re.fullmatch(r'[a-zA-Z0-9_-]{1,32}',name) or name.lower() in {'con','prn','aux','nul',*(f'com{i}' for i in range(1,10)),*(f'lpt{i}' for i in range(1,10))}: raise ValueError('Use 1–32 letters, digits, hyphens or underscores (not a reserved Windows name).')
@@ -149,13 +146,66 @@ WALLPAPERS = {
     'Midnight':'radial-gradient(ellipse at top,#39426f,transparent 70%),linear-gradient(#101726,#090c14)'
 }
 
-def home_html(theme,bookmarks,wallpaper='Theme',quick_links=None,widgets=''):
-    from themes import PALETTES, normalize_theme
-    bg,panel,fg,accent,_,_,_,field,_=PALETTES[normalize_theme(theme)]
-    background = WALLPAPERS.get(wallpaper,'none')
-    bookmarks = valid_bookmarks(quick_links) or bookmarks
-    links=''.join(f'<li><a href="{escape(b["url"],quote=True)}">{escape(b["title"])}</a></li>' for b in valid_bookmarks(bookmarks)[:12])
-    return f'''<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Froggo — New tab</title><style>html{{min-height:100%;background:{bg};background-image:{background};background-attachment:fixed}}body{{background:{panel};border-radius:18px;padding:28px;box-shadow:0 16px 48px #0003;color:{fg};font:16px Tahoma,Arial,sans-serif;margin:8vh auto;max-width:650px;padding:25px}}h1{{color:{fg};font-size:44px;margin-bottom:4px}}ul{{padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;list-style:none}}li a{{display:block;padding:16px;border-radius:9px;background:{field};overflow-wrap:anywhere}}li a:hover{{outline:2px solid {accent}}}section{{background:{panel};padding:22px;border:1px solid {accent}}}a{{color:{fg};text-decoration:underline}}li{{margin:12px 0}}small{{color:{fg}}}@media(prefers-reduced-motion:no-preference){{.frog{{display:inline-block;animation:hop 5s ease-in-out infinite}}@keyframes hop{{0%,80%,100%{{transform:translateY(0)}}90%{{transform:translateY(-12px) rotate(-6deg)}}}}}}</style></head><body><h1><span class="frog" aria-hidden="true">&#128056;</span> Froggo</h1><p>Classic browsing. Modern protection.</p>{widgets}<section><h2>{'Shortcuts' if quick_links else 'Favorites'}</h2><ul>{links or '<li>No favorites yet. Add some from the Favorites menu.</li>'}</ul><small>Use the address bar or search box to explore the web. Open Tools &gt; Customize Froggo home to edit shortcuts and wallpaper.</small></section></body></html>'''
+_FROG_MARK=Path(__file__).with_name('frog.svg').read_text(encoding='utf8').strip()
+
+def home_html(theme,bookmarks,wallpaper='Theme',quick_links=None,widgets='',engine='DuckDuckGo',show_links=True):
+    from themes import normalize_theme
+    from search_engines import DEFAULT_ENGINE, ENGINES, CUSTOM
+    background=WALLPAPERS.get(wallpaper,'none')
+    light=normalize_theme(theme)=='Modern Light' and background=='none'
+    engine=engine if engine in ENGINES or engine==CUSTOM else DEFAULT_ENGINE
+    hint=escape('Search with '+engine+' or enter address')
+    # Bound work even for a profile with thousands of imported favorites.
+    links=[]
+    if show_links:
+        for source in (quick_links,bookmarks):
+            if isinstance(source,list):
+                for b in valid_bookmarks(source[:12]):
+                    title=b['title'].strip() or urlsplit(b['url']).hostname or 'Site'
+                    links.append(f'<a href="{escape(b["url"],quote=True)}" title="{escape(title,quote=True)}">'
+                                 f'<b>{escape(title[0].upper())}</b><span>{escape(title)}</span></a>')
+            if links:
+                break
+    shortcuts='<nav aria-label="Shortcuts">'+''.join(links)+'</nav>' if links else ''
+    return f"""<!doctype html>
+<html lang="en" class="{'light' if light else 'dark'}"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer"><meta http-equiv="x-dns-prefetch-control" content="off">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Froggo | New tab</title>
+<style>
+:root{{color-scheme:dark;--bg:#2b2a33;--fg:#fbfbfe;--field:#42414d;--hint:#c6c5cf;--accent:#9be899;--ink:#113422;--tile:#393842}}
+.light{{color-scheme:light;--bg:#f9f9fb;--fg:#20212b;--field:#fff;--hint:#61616d;--accent:#176842;--ink:white;--tile:#eeeef3}}
+*{{box-sizing:border-box}}
+body{{font:16px "Segoe UI",Arial,sans-serif;background:var(--bg) {background} fixed;color:var(--fg);margin:0;text-align:center}}
+main{{width:min(1024px,86%);margin:auto;padding:clamp(42px,22vh,230px) 0 85px}}
+h1{{display:flex;align-items:center;justify-content:center;gap:14px;font-size:clamp(32px,4vw,42px);font-weight:650;letter-spacing:-1.5px;margin:0 0 clamp(40px,10vh,94px);text-shadow:0 1px 5px #0002}}
+h1 svg{{width:clamp(62px,8vw,82px);height:auto}}
+@media(prefers-reduced-motion:no-preference){{h1 svg{{animation:hop 8s ease infinite}}@keyframes hop{{0%,94%,100%{{transform:none}}97%{{transform:translateY(-6px)}}}}}}
+form{{display:flex;align-items:center;background:var(--field);border-radius:40px;box-shadow:0 3px 14px #0002;padding:0 16px;min-height:clamp(52px,7vh,64px)}}
+form:focus-within,a:focus-visible{{outline:3px solid var(--accent);outline-offset:3px}}
+input,button{{font:inherit;color:inherit;border:0;background:none}}
+input{{flex:1;min-width:0;font-size:clamp(15px,1.5vw,18px);padding:14px 7px;outline:none}}
+input::placeholder{{color:var(--hint)}}
+button{{display:grid;place-items:center;cursor:pointer;padding:6px;color:var(--accent)}}
+a{{color:var(--accent)}}
+.custom{{display:flex;align-items:center;gap:9px;position:fixed;bottom:18px;right:20px;border-radius:25px;background:var(--accent);color:var(--ink);text-decoration:none;padding:10px 19px;font-weight:600;box-shadow:0 2px 8px #0002}}
+.custom:hover,button:hover{{filter:brightness(1.1)}}
+nav{{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:44px auto 0}}
+nav a{{display:grid;justify-items:center;width:104px;gap:10px;padding:10px 4px;border-radius:12px;text-decoration:none;color:inherit;font-size:14px}}
+nav b{{display:grid;place-items:center;width:58px;height:58px;background:var(--field);color:var(--accent);box-shadow:0 2px 7px #0002;border-radius:15px;font-size:24px}}
+nav span{{max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+nav a:hover,section{{background:var(--tile)}}
+section{{margin:24px auto;padding:20px;border-radius:18px;max-width:390px}}
+@media(max-height:500px){{main{{padding-top:32px}}h1{{margin-bottom:28px}}}}
+</style></head><body><main>
+<h1>{_FROG_MARK}Froggo</h1>
+<form action="froggo://home/" method="get" role="search" autocomplete="off">
+<button type="submit" aria-label="Search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+<input name="q" type="search" maxlength="8192" required aria-label="{hint}" placeholder="{hint}" spellcheck="false"></form>
+{shortcuts}{widgets}</main>
+<a class="custom" href="froggo://customize/">Customize<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 21l1-5L17 3q2-2 4 0t0 4L8 20zM14 6l4 4"/></svg></a>
+</body></html>"""
+
 
 def atomic_write(path,text):
     path=Path(path); path.parent.mkdir(parents=True,exist_ok=True)

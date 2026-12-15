@@ -31,24 +31,26 @@ class DataTests(unittest.TestCase):
         self.assertEqual(clean_session(items),[{'url':'https://example.com','group':'Games'},{'url':'froggo://home/','group':''}]); self.assertEqual(len(clean_session(items[:1]*101)),100)
     def test_fast_new_tab_only_overrides_google(self):
         self.assertEqual(resolve_new_tab(DEFAULTS), LOCAL_HOME)
-        self.assertEqual(resolve_home(DEFAULTS), GOOGLE_HOME)
-        self.assertEqual(resolve_new_tab(dict(DEFAULTS,fast_new_tabs=False)), GOOGLE_HOME)
+        self.assertEqual(resolve_home(DEFAULTS), LOCAL_HOME)
+        self.assertEqual(resolve_new_tab(dict(DEFAULTS,new_tab_mode='Google homepage',fast_new_tabs=False)), GOOGLE_HOME)
         for mode in HOME_MODES[1:]:
             config=dict(DEFAULTS,new_tab_mode=mode,new_tab_url='https://example.org/',
                         search_engine='Google',custom_search='')
             self.assertEqual(resolve_new_tab(config),resolve_home(config))
 
-    def test_google_home_default(self):
+    def test_local_home_default(self):
         c=dict(DEFAULTS,search_engine='DuckDuckGo',custom_search='')
-        self.assertEqual(resolve_home(c),GOOGLE_HOME)
+        self.assertEqual(resolve_home(c),LOCAL_HOME)
         c['new_tab_mode']='Search provider'; self.assertEqual(resolve_home(c),'https://duckduckgo.com/')
         c['new_tab_mode']='Custom URL'; c['new_tab_url']='https://example.com/start'; self.assertEqual(resolve_home(c),c['new_tab_url'])
-        c['new_tab_url']='http://example.com'; self.assertEqual(resolve_home(c),GOOGLE_HOME)
+        c['new_tab_url']='http://example.com'; self.assertEqual(resolve_home(c),LOCAL_HOME)
         c['new_tab_mode']='Froggo home'; self.assertEqual(resolve_home(c),LOCAL_HOME)
     def test_migrate_home_once(self):
-        c=dict(DEFAULTS,new_tab_mode='Froggo home',session=[{'url':LOCAL_HOME,'group':'A'},{'url':'https://example.com/','group':'B'}])
-        migrate_home(c); self.assertEqual(c['new_tab_mode'],'Google homepage'); self.assertEqual(c['session'],[{'url':GOOGLE_HOME,'group':'A'},{'url':'https://example.com/','group':'B'}])
-        c['new_tab_mode']='Froggo home'; migrate_home(c); self.assertEqual(c['new_tab_mode'],'Froggo home')
+        c=dict(DEFAULTS,new_tab_mode='Google homepage',homepage_migrated=True,session=[{'url':LOCAL_HOME,'group':'A'},{'url':'https://example.com/','group':'B'}])
+        migrate_home(c); self.assertEqual(c['new_tab_mode'],'Froggo home'); self.assertEqual(c['session'],[{'url':LOCAL_HOME,'group':'A'},{'url':'https://example.com/','group':'B'}])
+        c['new_tab_mode']='Google homepage'; migrate_home(c); self.assertEqual(c['new_tab_mode'],'Google homepage')
+        c=dict(DEFAULTS,new_tab_mode='Google homepage',fast_new_tabs=False)
+        migrate_home(c); self.assertEqual(resolve_home(c),GOOGLE_HOME)
     def test_migration_preserves_custom_choice(self):
         c=dict(DEFAULTS,new_tab_mode='Custom URL',new_tab_url='https://example.com/')
         migrate_home(c); self.assertEqual(resolve_home(c),'https://example.com/')
@@ -56,6 +58,13 @@ class DataTests(unittest.TestCase):
         a=append_history([],'https://example.com','A',1); b=append_history(a,'https://example.com','B',2); self.assertEqual(len(b),1); self.assertEqual(b[0]['title'],'B'); self.assertIs(append_history(b,'froggo://home/','Home'),b); self.assertEqual(len(append_history(b*2001,'https://other.example','C')),2000)
     def test_bookmark_import(self):
         parser=BookmarkParser(); parser.feed('''<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p><DT><H3>Games</H3><DL><p><DT><A HREF="https://example.com/?x=1&amp;y=2">A &amp; B</A><DT><H3>Old</H3><DL><p><DT><A HREF="https://example.org">Old site</A></DL><p></DL><p><DT><A HREF="javascript:alert(1)">Bad</A><DT><A HREF="https://example.net">Root</A></DL>'''); self.assertEqual([(x['title'],x['folder']) for x in parser.items],[('A & B','Games'),('Old site','Games/Old'),('Root','')]); self.assertEqual(parser.items[0]['url'],'https://example.com/?x=1&y=2')
+    def test_local_home_minimal(self):
+        html=home_html('Modern Dark',[dict(title='secret',url='https://example.org')],engine='Google',show_links=False)
+        self.assertNotIn('example.org',html)
+        self.assertIn('Search with Google',html)
+        self.assertIn("form-action 'self'",html)
+        self.assertIn('froggo://customize/',html)
+        self.assertNotIn('<script',html)
     def test_home_escaping(self):
         html=home_html('Portal',[{'title':'<script>alert(1)</script>','url':'https://example.com/?x=" onload="bad'}]); self.assertNotIn('<script>',html); self.assertIn('&lt;script&gt;',html); self.assertIn('&quot;',html); self.assertIn("default-src 'none'",html)
     def test_atomic_write(self):

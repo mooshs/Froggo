@@ -77,6 +77,16 @@ class Page(QWebEnginePage):
     def acceptNavigationRequest(self,url,kind,is_main):
         scheme=url.scheme().lower()
         if scheme=='froggo':
+            if is_main and self.url().toString()==HOME and self.window.view() is self.parent():
+                if kind==QWebEnginePage.NavigationType.NavigationTypeFormSubmitted and url.toString().startswith(HOME+'?q='):
+                    from urllib.parse import parse_qs
+                    query=parse_qs(url.query(QUrl.ComponentFormattingOption.FullyEncoded)).get('q',[''])[0].strip()
+                    if query and len(query)<=8192:
+                        QTimer.singleShot(0,self,lambda:self.home_action(query))
+                    return False
+                if kind==QWebEnginePage.NavigationType.NavigationTypeLinkClicked and url.toString()=='froggo://customize/':
+                    QTimer.singleShot(0,self,lambda:self.home_action(None))
+                    return False
             if (is_main and kind==QWebEnginePage.NavigationType.NavigationTypeLinkClicked
                     and self.url().toString()==HOME and url.toString() in
                     ('froggo://pet/feed','froggo://pet/play','froggo://pet/name')):
@@ -99,6 +109,14 @@ class Page(QWebEnginePage):
         if accepted and is_main and self.window.view() is self.parent() and kind != QWebEnginePage.NavigationType.NavigationTypeRedirect:
             self.window.play_scientist('page_navigate')
         return accepted
+    def home_action(self,query):
+        if self.url().toString()!=HOME or self.window.view() is not self.parent():
+            return
+        if query is None:
+            self.window.home_options()
+        else:
+            self.window.navigate(query)
+
     def createWindow(self, kind):
         # Only browser-engine approved user-initiated windows reach this when JS popups are disabled.
         return self.window.new_tab(container=self.parent().container).page()
@@ -194,7 +212,7 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools, Containers, FroggoTool
         self.action(scientist,'Scientist soundboard...',self.scientist_soundboard)
         self.action(scientist,'Stop sound',self.sounds.stop)
         options=self.tools.addMenu('Options'); self.action(options,'Search Engine...',self.search_options)
-        helpmenu=bar.addMenu('&Help'); self.action(helpmenu,'About Froggo',lambda:QMessageBox.about(self,'Froggo','Froggo 0.5.0\nChromium via Qt WebEngine\nClassic and modern themes with advanced ad and tracker filtering.\nExperimental browser; not independently security audited.'))
+        helpmenu=bar.addMenu('&Help'); self.action(helpmenu,'About Froggo',lambda:QMessageBox.about(self,'Froggo','Froggo 0.5.1\nChromium via Qt WebEngine\nClassic and modern themes with advanced ad and tracker filtering.\nExperimental browser; not independently security audited.'))
 
         nav=QToolBar('Standard Buttons'); nav.setMovable(False); self.addToolBar(nav)
         self.nav_icons=[]

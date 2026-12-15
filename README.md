@@ -1,4 +1,10 @@
-# Froggo Browser 0.5.0
+# Froggo Browser 0.5.1 development build
+
+## Changes in 0.5.1
+
+Froggo home is now the default for startup, Home and new tabs. Its search box uses your selected search engine or opens a web address. The bundled logo, icons and layout require no external requests. Choose Customize to change the wallpaper, hide shortcuts, or add the date, statistics and pet frog.
+
+Existing Google home settings switch to Froggo once unless you turned off fast local tabs. Custom URLs, search provider home pages and saved sessions stay intact. To switch back, choose Settings > General > New tab / Home. The public download below is still 0.5.0.
 
 ## Changes in 0.5.0
 

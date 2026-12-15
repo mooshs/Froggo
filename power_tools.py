@@ -467,7 +467,7 @@ class PowerTools:
         use.setChecked(self.config['new_tab_mode']=='Froggo home')
         layout.addWidget(use)
         widgets={}
-        for key,title in [('home_date','Local date'),('home_stats','Blocking and favorites totals'),('home_pet','Pet frog')]:
+        for key,title in [('home_links','Show shortcuts or favorites'),('home_date','Local date'),('home_stats','Blocking and favorites totals'),('home_pet','Pet frog')]:
             widgets[key]=QCheckBox(title)
             widgets[key].setChecked(self.config[key])
             layout.addWidget(widgets[key])
@@ -490,7 +490,7 @@ class PowerTools:
             if use.isChecked():
                 self.config['new_tab_mode']='Froggo home'
             elif self.config['new_tab_mode']=='Froggo home':
-                self.config['new_tab_mode']='Google homepage'
+                self.config.update(new_tab_mode='Google homepage',fast_new_tabs=False)
             self.save()
             for i in range(self.tabs.count()):
                 v = self.tabs.widget(i)

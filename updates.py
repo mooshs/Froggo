@@ -14,7 +14,7 @@ from security_tools import fetch, version_tuple
 from subscriptions import HTTPSRedirect
 from release_key import PUBLIC_MODULUS
 
-VERSION='0.5.0'
+VERSION='0.5.1'
 ROOT=Path(__file__).resolve().parent
 REPO='https://github.com/mooshs/Froggo'
 API='https://api.github.com/repos/mooshs/Froggo/releases/latest'

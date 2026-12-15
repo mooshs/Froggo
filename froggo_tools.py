@@ -122,7 +122,7 @@ def widgets(config,blocked):
 def backup_data(config):
     keys=('bookmarks','quick_links','theme','custom_colors','wallpaper','toolbar_hidden',
           'toolbar_buttons','toolbar_order','shortcuts','gestures','containers','vertical_tabs',
-          'home_date','home_pet','home_stats','fast_new_tabs','sleep_minutes','auto_memory','tab_previews',
+          'home_date','home_pet','home_stats','home_links','fast_new_tabs','sleep_minutes','auto_memory','tab_previews',
           'reject_cookies','tracking_mode','restrict_third_party','global_privacy',
           'blocking','https_only','search_engine','scientist_volume','scientist_frequency')
     return dict(format='froggo-preferences-1',settings={k:config[k] for k in keys if k in config})

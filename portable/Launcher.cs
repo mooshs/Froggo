@@ -10,8 +10,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Froggo Browser")]
 [assembly: AssemblyProduct("Froggo Browser")]
 [assembly: AssemblyDescription("Windows launcher for Froggo Browser")]
-[assembly: AssemblyVersion("0.5.0.0")]
-[assembly: AssemblyFileVersion("0.5.0.0")]
+[assembly: AssemblyVersion("0.5.1.0")]
+[assembly: AssemblyFileVersion("0.5.1.0")]
 
 internal static class Launcher
 {
