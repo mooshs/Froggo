@@ -6,7 +6,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON_SHA256 = 'd012f3aa29cf07436dae8aea1fec0fd195c2612a0b059b1f915ae0afb9ad1f62'
-VERSION = '0.2.10'
+VERSION = '0.3.0'
 
 
 def build(python_zip, output):
@@ -24,11 +24,12 @@ def build(python_zip, output):
                      'search_engines.py','security_tools.py','subscriptions.py','themes.py',
                      'ui_sounds.py','windows_identity.py','youtube_tools.py','frog.ico',
                      'frog.svg','PSL-LICENSE.txt','public_suffix_list.dat','rules.txt',
-                     'CONTRIBUTORS.md'):
+                     'CONTRIBUTORS.md','profile_crypto.py','privacy.py','protections.py',
+                     'release_key.py','updates.py','start_portable.py','SECURITY.md','PRIVACY.md'):
             out.write(ROOT/name,prefix+name)
         for icon in ROOT.glob('icons/*/*.svg'):
             out.write(icon,prefix+icon.relative_to(ROOT).as_posix())
-        for name in ('Start Froggo.bat','CreateShortcuts.bat','START HERE.txt','bootstrap.py','wheels.json'):
+        for name in ('Start Froggo.bat','CreateShortcuts.bat','Rollback.bat','START HERE.txt','bootstrap.py','wheels.json'):
             data=(ROOT/'portable'/name).read_bytes()
             if name.endswith('.bat'):
                 data=data.replace(b'\r\n',b'\n').replace(b'\n',b'\r\n')

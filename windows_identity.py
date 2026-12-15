@@ -85,7 +85,8 @@ def _create_link(ole, destination, pythonw):
         C.byref(GUID.parse('000214f9-0000-0000-c000-000000000046')), C.byref(link)))
     try:
         # IShellLinkW: SetPath, SetArguments, SetWorkingDirectory, SetDescription, SetIconLocation.
-        for slot, value in [(20, str(pythonw)), (11, f'"{ROOT / "froggo.py"}"'),
+        entry = 'start_portable.py' if pythonw.parent.name=='runtime' else 'froggo.py'
+        for slot, value in [(20, str(pythonw)), (11, f'"{ROOT / entry}"'),
                             (9, str(ROOT)), (7, 'Froggo Browser')]:
             _check(_call(link, slot, [C.c_wchar_p], value))
         _check(_call(link, 17, [C.c_wchar_p, C.c_int], str(ROOT/'frog.ico'), 0))

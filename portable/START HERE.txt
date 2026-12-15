@@ -1,4 +1,4 @@
-Froggo Browser 0.2.10   |   Windows 10/11 x64
+Froggo Browser 0.3.0   |   Windows 10/11 x64
 
 1. Extract the whole ZIP into a new writable folder you want to keep.
 2. Double-click Start Froggo.bat. No separate Python installation is needed.
@@ -15,3 +15,9 @@ To update the runtime and engine, extract the latest Windows package to
 a fresh folder and recreate shortcuts. Back up your profile first.
 To remove, close Froggo and delete the extracted folder and shortcuts.
 The normal browser profile remains under LocalAppData, separate from the app.
+
+PREVIEW: Back up your profile before upgrading. Windows account encryption
+migrates settings and sessions after confirmation. Do not reopen migrated
+profiles with 0.2.x. See PRIVACY.md and SECURITY.md.
+Optional signed updates are available under Privacy and security.
+Use Rollback.bat only after an update and with all windows closed.

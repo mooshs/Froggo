@@ -37,6 +37,17 @@ def check():
         w.show()
         wait(600)
         assert w.view().url().toString()==HOME
+        def privacy_submit(dialog):
+            for box in dialog.findChildren(QCheckBox):
+                if 'Global Privacy' in box.text(): box.setChecked(True)
+            dialog.findChild(QComboBox).setCurrentText('Strict')
+            return 1
+        with patch.object(QDialog,'exec',privacy_submit):
+            w.privacy_dashboard()
+        assert w.interceptor.privacy==(True,True)
+        assert len(w.profile.scripts().find('froggo-gpc'))==1
+        assert not (base/'settings.json').exists()
+        print('Privacy dashboard, GPC and migration OK')
         def check_plus():
             wait(140)
             bar=w.tabs.tabBar()
@@ -116,9 +127,11 @@ def check():
         wait(300)
         # Simulate an unclean shutdown with a stale primary session.
         (base/'session-open').write_text('open')
-        config=json.loads((base/'settings.json').read_text())
+        from profile_crypto import read_private, write_private
+        assert not (base/'settings.json').exists()
+        config=read_private(base/'settings.json.dpapi')
         config['session']=[dict(url=HOME,group='stale')]
-        (base/'settings.json').write_text(json.dumps(config))
+        write_private(base/'settings.json.dpapi',config)
         with patch('froggo.QWebEngineProfile',side_effect=lambda name,parent:QWebEngineProfile(parent)) as profile:
             profile.PersistentPermissionsPolicy=QWebEngineProfile.PersistentPermissionsPolicy
             restored=Browser()

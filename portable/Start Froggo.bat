@@ -7,7 +7,7 @@ if exist "runtime\ready" if exist "runtime\packages\PySide6\QtWebEngineCore.pyd"
 "runtime\python.exe" bootstrap.py || goto fail
 echo ready >"runtime\ready"
 :launch
-start "" "runtime\pythonw.exe" "froggo.py"
+start "" "runtime\pythonw.exe" "start_portable.py"
 exit /b 0
 :extract
 echo Right-click the Froggo Windows ZIP and choose Extract All first.

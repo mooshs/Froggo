@@ -1,4 +1,5 @@
 ﻿"""Power-user controls shared by normal and private browser windows."""
+from profile_crypto import read_private, write_private
 import json
 import time
 from PySide6.QtCore import Qt, QTimer, QStringListModel, QUrl
@@ -56,9 +57,9 @@ def accept_dialog(d, layout):
 
 def backup_data(path):
     try:
-        if path.stat().st_size > 12_000_000:
+        if path.stat().st_size > 24_000_000:
             return [], 0
-        data = json.loads(path.read_text(encoding='utf8'))
+        data = read_private(path)
         tabs = clean_session(data['tabs'])
         active = data.get('active', 0)
         return tabs, active if type(active) is int and 0 <= active < len(tabs) else 0
@@ -67,9 +68,9 @@ def backup_data(path):
 
 class PowerTools:
     def setup_power(self):
-        self.backup = self.data/'session-backup.json'
+        self.backup = self.data/'session-backup.json.dpapi'
         self.marker = self.data/'session-open'
-        self.previous = self.data/'previous-session.json'
+        self.previous = self.data/'previous-session.json.dpapi'
         self.unclean = False
         self.recovery_tabs = []
         if not self.private:
@@ -81,7 +82,7 @@ class PowerTools:
                 try:
                     atomic_write(self.marker,'open')
                     if tabs:
-                        atomic_write(self.previous,json.dumps(dict(tabs=tabs,active=index)))
+                        write_private(self.previous,dict(tabs=tabs,active=index))
                 except OSError as exc:
                     self.notify(str(exc),5000)
         self.side = QDockWidget('Tabs', self)
@@ -251,7 +252,7 @@ class PowerTools:
             else:
                 if not self.marker.exists():
                     atomic_write(self.marker,'open')
-                atomic_write(self.backup,json.dumps(dict(tabs=self.config['session'],active=self.config['session_active'])))
+                write_private(self.backup,dict(tabs=self.config['session'],active=self.config['session_active']))
         except OSError as exc:
             self.notify(str(exc),5000)
 
@@ -481,6 +482,7 @@ class PowerTools:
         d.deleteLater()
 
     def power_menu(self,menu,keys=False):
+        self.action(menu,"Privacy and security...",self.privacy_dashboard)
         self.action(menu,'Reader mode',self.reader,'Ctrl+Shift+R' if keys else None)
         self.action(menu,'Tabs and address bar...',self.tab_options)
         self.action(menu,'Site permissions...',self.permissions_dialog)

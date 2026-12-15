@@ -5,7 +5,12 @@ from urllib.parse import urlsplit, urlunsplit
 from html.parser import HTMLParser
 from html import escape
 
-DEFAULTS = dict(vertical_tabs=False, sleep_minutes=0, autocomplete=True, toolbar_order=[],
+DEFAULTS = dict(history_days=0, clear_history_exit=False, clear_downloads_exit=False,
+    clear_sessions_exit=False, clear_cookies_exit=False, clear_cache_exit=False,
+    restrict_third_party=False, global_privacy=False, tracking_mode='Standard',
+    phishing_domains=False, malware_domains=False, warn_lookalikes=True,
+    defender_scan=False, risk_warnings=True, auto_install=False,
+    vertical_tabs=False, sleep_minutes=0, autocomplete=True, toolbar_order=[],
     shortcuts={}, site_prompts={}, quick_links=[], wallpaper='Theme',
     history_enabled=True, restore_session=True, new_tab_mode='Google homepage', new_tab_url='', homepage_migrated=False,
     update_check=True, phishing_enabled=True, phishing_feed=False, scientist_volume=100,

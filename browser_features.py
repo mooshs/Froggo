@@ -31,9 +31,11 @@ class SecuritySignals(QObject):
     finished=Signal(object,object)
 
 from power_tools import PowerTools
+from privacy import Privacy
+from updates import check_app
 from browser_data import tab_record
 
-class BrowserFeatures(PowerTools):
+class BrowserFeatures(PowerTools, Privacy):
     def init_features(self):
         c=self.config
         c['bookmarks']=valid_bookmarks(c['bookmarks']); c['session']=clean_session(c['session'])
@@ -42,7 +44,7 @@ class BrowserFeatures(PowerTools):
         for key in ('scientist_volume','scientist_frequency'): c[key]=max(0,min(100,c[key]))
         self.closed_tabs=[]; self.download_jobs={}; self.security_busy=False; self.security_message='Not checked this session'; self.security_last=0
         self.security_signals=SecuritySignals(self); self.security_signals.finished.connect(self.security_finished)
-        self.phishing_entries=frozenset(); self.load_phishing()
+        self.phishing_entries=frozenset(); self.init_privacy(); self.load_phishing()
         self.home_handler=HomeHandler(self); self.profile.installUrlSchemeHandler(b'froggo',self.home_handler)
         self.configure_sounds()
         self.session_timer=QTimer(self); self.session_timer.setSingleShot(True); self.session_timer.setInterval(800); self.session_timer.timeout.connect(self.persist_session)
@@ -53,13 +55,17 @@ class BrowserFeatures(PowerTools):
         entries=read_list(self.data/'phishing_custom.txt')
         if self.config['phishing_feed']: entries |= read_list(self.data/'phishing_feed.txt')
         self.phishing_entries=entries
-        self.interceptor.set_phishing(entries if self.config['phishing_enabled'] else frozenset())
+        self.active_domains={key:self.domains[key] for key in self.enabled_sources() if key in self.domains}
+        self.interceptor.set_phishing(entries if self.config['phishing_enabled'] else frozenset(),self.active_domains)
     def check_security(self,force=False):
         if self.private:
             if force: QMessageBox.information(self,'Private window','Check for updates from a normal profile window.'); return
             return
         if self.security_busy or (not force and time.monotonic()-self.security_last<3600 and self.security_last): return
         check=self.config['update_check'] or force; feed=self.config['phishing_enabled'] and self.config['phishing_feed']
+        if self.enabled_sources(): self.load_domains(True,force)
+        install=self.config['auto_install'] and self.config['update_check']
+        cancel=self.update_cancel
         if not check and not feed: return
         self.security_busy=True; self.security_last=time.monotonic(); self.security_message='Checking upstream releases and enabled lists…'
         signal=self.security_signals; path=self.data/'phishing_feed.txt'
@@ -72,6 +78,12 @@ class BrowserFeatures(PowerTools):
                               else ' Close Froggo and run UpdateEngine.bat.')
                     latest,newer=check_release(PySide6.__version__); lines.append(f'Installed PySide6: {PySide6.__version__}; latest stable on PyPI: {latest}.'+(' Update available.'+update if newer else ' No newer package reported; this does not establish security.'))
                 except Exception as exc: lines.append(f'Release check failed: {exc}')
+                try:
+                    report,available=check_app(install,cancel)
+                    newer=newer or available
+                    lines.append(report)
+                except Exception as exc:
+                    lines.append(f'Froggo update check failed: {exc}')
             if feed:
                 try: lines.append(update_feed(path,force))
                 except Exception as exc: lines.append(f'Phishing update failed (previous cache retained): {exc}')
@@ -80,7 +92,7 @@ class BrowserFeatures(PowerTools):
         threading.Thread(target=worker,daemon=True).start()
     def security_finished(self,message,newer):
         self.security_busy=False; self.security_message=message; self.load_phishing()
-        if newer: self.notify('Engine update available — Tools → Internet Options → Security',15000)
+        if newer: self.notify('Update available — Tools → Internet Options → Security',15000)
         if getattr(self,'security_label',None) is not None: self.security_label.setText(message)
     def import_phishing(self):
         if self.private: QMessageBox.information(self,'Private window','Import phishing lists from a normal profile window.'); return
@@ -205,8 +217,10 @@ class BrowserFeatures(PowerTools):
         def refresh():
             entry.update(received=request.receivedBytes(),total=request.totalBytes(),state=request.state().name,paused=request.isPaused())
             if request.isFinished() or entry['state'] in ('DownloadCompleted','DownloadCancelled','DownloadInterrupted'):
-                if self.download_jobs.pop(id(entry),None) is not None and entry['state']=='DownloadInterrupted':
-                    self.play_scientist('download_failed')
+                if self.download_jobs.pop(id(entry),None) is not None:
+                    if entry['state']=='DownloadInterrupted': self.play_scientist('download_failed')
+                    if entry['state']=='DownloadCompleted' and self.config.get('defender_scan'):
+                        self.scan_completed(path)
                 self.save()
         request.receivedBytesChanged.connect(refresh); request.totalBytesChanged.connect(refresh); request.stateChanged.connect(refresh); request.isPausedChanged.connect(refresh); self.save()
     def download_manager(self):
@@ -320,7 +334,7 @@ class BrowserFeatures(PowerTools):
         def note(layout,text):
             b=QLabel(text); b.setWordWrap(True); layout.insertWidget(layout.count()-1,b)
         g,f=page('General'); checkbox(f,'restore_session','Restore normal-window tabs on startup'); checkbox(f,'history_enabled','Save browsing history (normal windows only)'); combo(f,'new_tab_mode','New tab / Home',list(HOME_MODES)); field(f,'new_tab_url','Custom URL (HTTPS)'); note(g,'Google homepage loads the real google.com page. Search engine settings are independent. Session restoration saves up to 100 URLs and group names locally. Recently closed tabs and private browsing history are memory-only.'); self.buttons(g,[('History',self.history_manager),('Downloads',self.download_manager),('Profiles',self.profile_manager)])
-        g,f=page('Security'); checkbox(f,'https_only','HTTPS-only navigation'); checkbox(f,'javascript','Enable JavaScript'); checkbox(f,'update_check','Check for newer PySide6 releases automatically'); checkbox(f,'phishing_enabled','Block known phishing URLs'); feed=checkbox(f,'phishing_feed','Use OpenPhish community feed (personal use; terms apply)'); note(g,'OpenPhish is optional: local exact-URL matching is limited to known entries, not Google Safe Browsing. No visited URL is sent. Read https://openphish.com/terms.html before enabling.'); note(g,'Update checks report upstream package versions, not a guarantee that Chromium is fully patched.'); self.security_label=QLabel(self.security_message); self.security_label.setTextFormat(Qt.TextFormat.PlainText); self.security_label.setWordWrap(True); g.insertWidget(g.count()-1,self.security_label); self.buttons(g,[('Check now',lambda:self.check_security(True)),('Import phishing list',self.import_phishing),('Feed terms',lambda:self.new_tab(TERMS_URL)),('Qt advisories',lambda:self.new_tab('https://www.qt.io/blog/tag/security'))])
+        g,f=page('Security'); checkbox(f,'https_only','HTTPS-only navigation'); checkbox(f,'javascript','Enable JavaScript'); checkbox(f,'update_check','Check GitHub and PyPI for updates automatically'); checkbox(f,'phishing_enabled','Block known phishing URLs'); feed=checkbox(f,'phishing_feed','Use OpenPhish community feed (personal use; terms apply)'); note(g,'OpenPhish is optional: local exact-URL matching is limited to known entries, not Google Safe Browsing. No visited URL is sent. Read https://openphish.com/terms.html before enabling.'); note(g,'Version checks cannot guarantee that Chromium is fully patched. See Privacy and security for update installation options.'); self.security_label=QLabel(self.security_message); self.security_label.setTextFormat(Qt.TextFormat.PlainText); self.security_label.setWordWrap(True); g.insertWidget(g.count()-1,self.security_label); self.buttons(g,[('Check now',lambda:self.check_security(True)),('Import phishing list',self.import_phishing),('Feed terms',lambda:self.new_tab(TERMS_URL)),('Qt advisories',lambda:self.new_tab('https://www.qt.io/blog/tag/security'))])
         g,f=page('Adblocking'); checkbox(f,'blocking','Block ads and trackers'); checkbox(f,'cosmetic','Hide matching page elements'); checkbox(f,'filter_auto','Automatically update filter lists'); checkbox(f,'youtube_video_experimental','Experimental YouTube video-ad filtering'); note(g,'Experimental video filtering can affect playback. Turn it off and reload if videos fail. Sponsored page elements are filtered separately.'); self.buttons(g,[('Subscriptions',self.filter_options),('Filter status',self.filter_status),('Blocked requests',self.show_blocked)]); note(g,'Settings in this window apply when you press OK. Subscription and manager actions apply immediately.')
         g,f=page('Appearance'); combo(f,'theme','Theme',list(PALETTES)); hidden={}; buttons={}
         for name in self.toolbars:
@@ -347,6 +361,8 @@ class BrowserFeatures(PowerTools):
             old=self.config.copy(); self.config.update(values); self.config['toolbar_hidden']=[k for k,b in hidden.items() if not b.isChecked()]; self.config['toolbar_buttons']=[k for k,b in buttons.items() if not b.isChecked()]
             self.search.setPlaceholderText('Search '+self.config['search_engine']); self.configure_sounds(); self.set_theme(self.config['theme']); self.toolbar_config(); self.apply_rules(); self.apply_settings(); self.load_phishing(); self.sync_menu_checks(); self.persist_session(); self.save(); self.update_status()
             if any(old[k]!=self.config[k] for k in ('blocking','cosmetic','javascript','https_only','youtube_video_experimental')): self.reload_tabs()
+            if not self.private and old['update_check'] and not self.config['update_check']:
+                self.cancel_update()
             if self.config['filter_auto']: self.auto_filters()
             if self.config['update_check'] or self.config['phishing_feed']:
                 if self.config['phishing_feed'] and not old['phishing_feed']: self.security_last=0

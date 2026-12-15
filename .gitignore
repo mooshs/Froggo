@@ -14,3 +14,6 @@ cache/
 filter_lists/
 .env*
 tmp*/
+.froggo-updates/
+*.dpapi
+runtime/

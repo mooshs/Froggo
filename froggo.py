@@ -1,3 +1,4 @@
+from profile_crypto import FILES, migrate, write_private
 import sys, json, threading, argparse, copy
 import PySide6
 from collections import deque
@@ -17,7 +18,7 @@ from subscriptions import SOURCES, read_cached, update as update_subscriptions
 from search_engines import ENGINES, CUSTOM, DEFAULT_ENGINE, normalize_settings, validate_template, search_url, home_url
 
 from browser_data import BOOKMARK_LIMIT, DEFAULTS, profile_path, profile_id, web_url, resolve_home, migrate_home
-from security_tools import is_phishing
+from protections import blocked_reason, suspicious, download_risk, strict_tracker
 from browser_features import BrowserFeatures, register_home_scheme, HOME
 ROOT = Path(__file__).resolve().parent
 from themes import PALETTES, DEFAULT_THEME, normalize_theme, stylesheet, MODERN_THEMES, modern_icon
@@ -40,16 +41,21 @@ class FilterSignals(QObject):
 class Blocker(QWebEngineUrlRequestInterceptor):
     def __init__(self, parent=None):
         super().__init__(parent); self.lock=threading.Lock(); self.count=0; self.log=deque(maxlen=250)
-        self.config=(Engine(''),frozenset(),True); self.phishing=frozenset()
+        self.config=(Engine(''),frozenset(),True); self.phishing=frozenset(); self.domains={}; self.privacy=(False,False)
     def configure(self, engine, sites, enabled):
         with self.lock: self.config=(engine,frozenset(sites),enabled)
-    def set_phishing(self, entries):
-        with self.lock: self.phishing=entries
+    def set_phishing(self, entries, domains):
+        with self.lock: self.phishing=entries; self.domains=domains
     def interceptRequest(self, info):
-        with self.lock: engine,sites,on=self.config; phishing=self.phishing
+        with self.lock: engine,sites,on=self.config; phishing=self.phishing; domains=self.domains
+        gpc,strict=self.privacy
+        if gpc and info.requestUrl().scheme() in ("http","https"): info.setHttpHeader(b"Sec-GPC",b"1")
         resource=RESOURCE_MAP.get(info.resourceType().name,'other')
         url=info.requestUrl().toString(); first=info.firstPartyUrl().toString()
-        rule="Known phishing URL" if resource in ("document","subdocument") and is_phishing(url,phishing) else engine.decision(url,first,resource,sites,on)
+        rule=blocked_reason(url,phishing,domains) if resource in ('document','subdocument') else ''
+        if not rule and strict and info.resourceType().name=='ResourceTypePing' and strict_tracker(url,first,resource):
+            rule='Strict tracking protection'
+        if not rule: rule=engine.decision(url,first,resource,sites,on)
         if rule:
             info.block(True)
             # Store only destination host and resource type, never query strings or full browsing URLs.
@@ -72,10 +78,16 @@ class Page(QWebEnginePage):
             return is_main and url.toString()==HOME
         if is_main and scheme not in ('https','http','about'):
             return False
-        if is_main and self.window.config['phishing_enabled'] and is_phishing(url.toString(),self.window.phishing_entries):
-            QTimer.singleShot(0,lambda: QMessageBox.warning(self.window,'Phishing protection','Blocked a known phishing URL. Navigation refused.')); return False
         if is_main and scheme=='http' and self.window.config['https_only']:
             secure=QUrl(url); secure.setScheme('https'); QTimer.singleShot(0,lambda: self.setUrl(secure)); return False
+        if is_main and scheme in ('http','https'):
+            approved=getattr(self,'approved_once',None)==url.toString()
+            self.approved_once=None
+            block=blocked_reason(url.toString(),self.window.phishing_entries,self.window.active_domains) if self.window.config['phishing_enabled'] else ''
+            warn=suspicious(url.toString()) if self.window.config['warn_lookalikes'] and not approved else ''
+            if block or warn:
+                QTimer.singleShot(0,self,lambda:self.window.warn_site(self,url,block or warn,bool(block)))
+                return False
         accepted = super().acceptNavigationRequest(url,kind,is_main)
         if accepted and is_main and self.window.view() is self.parent() and kind != QWebEnginePage.NavigationType.NavigationTypeRedirect:
             self.window.play_scientist('page_navigate')
@@ -95,16 +107,17 @@ class Browser(QMainWindow, BrowserFeatures):
         self.config={'blocking':True,'https_only':True,'javascript':True,'sites':[],'bookmarks':[],'custom_rules':'','search_engine':DEFAULT_ENGINE,'custom_search':'','theme':DEFAULT_THEME,'ui_sounds':False,'scientist_sounds':False,'scientist_extreme':False,'filter_lists':['EasyList','EasyPrivacy','AdGuard DNS'],'filter_auto':True,'cosmetic':True, **copy.deepcopy(DEFAULTS)}
         if not private:
             try:
-                saved=json.loads((self.data/'settings.json').read_text(encoding='utf-8'))
+                saved=migrate(self.data)
                 if isinstance(saved,dict):
                     for k,v in self.config.items():
                         if k in saved and type(saved[k]) is type(v): self.config[k]=saved[k]
-            except (OSError,ValueError): pass
+            except (OSError,ValueError,RecursionError) as exc:
+                raise RuntimeError('Profile could not be unlocked or migrated. Check the Windows account and profile backups. '+str(exc)) from exc
         if not private: migrate_home(self.config)
         if private and search_preferences is not None:
             self.config['search_engine'], self.config['custom_search'] = search_preferences
         if private and protection is not None:
-            for key in ('blocking','https_only','javascript','sites','custom_rules','filter_lists','cosmetic','phishing_enabled','phishing_feed','scientist_volume','scientist_frequency','scientist_in_page','youtube_video_experimental','custom_sound_pack','new_tab_mode','new_tab_url','toolbar_hidden','toolbar_buttons','toolbar_order','shortcuts','vertical_tabs','autocomplete','sleep_minutes','wallpaper'):
+            for key in ('blocking','https_only','javascript','sites','custom_rules','filter_lists','cosmetic','phishing_enabled','phishing_feed','scientist_volume','scientist_frequency','scientist_in_page','youtube_video_experimental','custom_sound_pack','new_tab_mode','new_tab_url','toolbar_hidden','toolbar_buttons','toolbar_order','shortcuts','vertical_tabs','autocomplete','sleep_minutes','wallpaper','phishing_domains','malware_domains','warn_lookalikes','risk_warnings','defender_scan','tracking_mode','restrict_third_party','global_privacy'):
                 value=protection[key]; self.config[key]=list(value) if isinstance(value,list) else value
         self.config['filter_lists']=[n for n in SOURCES if n in self.config['filter_lists']]
         self.config['sites']=[n for n in self.config['sites'] if isinstance(n,str)]
@@ -155,7 +168,7 @@ class Browser(QMainWindow, BrowserFeatures):
         self.action(scientist,'Scientist soundboard...',self.scientist_soundboard)
         self.action(scientist,'Stop sound',self.sounds.stop)
         options=self.tools.addMenu('Options'); self.action(options,'Search Engine...',self.search_options)
-        helpmenu=bar.addMenu('&Help'); self.action(helpmenu,'About Froggo',lambda:QMessageBox.about(self,'Froggo','Froggo 0.2.10\nChromium via Qt WebEngine\nClassic and modern themes with advanced ad and tracker filtering.\nExperimental browser; not independently security audited.'))
+        helpmenu=bar.addMenu('&Help'); self.action(helpmenu,'About Froggo',lambda:QMessageBox.about(self,'Froggo','Froggo 0.3.0\nChromium via Qt WebEngine\nClassic and modern themes with advanced ad and tracker filtering.\nExperimental browser; not independently security audited.'))
 
         nav=QToolBar('Standard Buttons'); nav.setMovable(False); self.addToolBar(nav)
         self.nav_icons=[]
@@ -215,7 +228,7 @@ class Browser(QMainWindow, BrowserFeatures):
         self.play_scientist('crash' if self.unclean else 'greeting')
         self.start_session()
         if not self.private:
-            QTimer.singleShot(2500,self.check_security); self.security_timer=QTimer(self); self.security_timer.timeout.connect(self.check_security); self.security_timer.start(60*60*1000)
+            QTimer.singleShot(2500,self.check_security); self.security_timer=QTimer(self); self.security_timer.timeout.connect(self.check_security); self.security_timer.timeout.connect(self.prune_history); self.security_timer.start(60*60*1000)
             QTimer.singleShot(1200,self.auto_filters)
             self.filter_timer=QTimer(self); self.filter_timer.timeout.connect(self.auto_filters); self.filter_timer.start(60*60*1000)
         QApplication.instance().installEventFilter(self)
@@ -476,7 +489,7 @@ class Browser(QMainWindow, BrowserFeatures):
     def save(self):
         if self.private: return
         try:
-            tmp=self.data/'settings.tmp'; tmp.write_text(json.dumps(self.config,indent=2),encoding='utf-8'); tmp.replace(self.data/'settings.json')
+            write_private(self.data/'settings.json.dpapi',self.config)
         except OSError as exc: self.notify(str(exc),5000)
     def view(self): return self.tabs.currentWidget()
     def new_tab(self,url=None):
@@ -635,7 +648,14 @@ class Browser(QMainWindow, BrowserFeatures):
     def download(self,request):
         path,_=QFileDialog.getSaveFileName(self,'Save download',str(Path.home()/'Downloads'/Path(request.downloadFileName()).name))
         if not path:request.cancel(); return
-        p=Path(path); request.setDownloadDirectory(str(p.parent)); request.setDownloadFileName(p.name); self.record_download(request,p); request.accept(); self.play_scientist('download'); self.notify('Download started. Files are never opened automatically.',5000)
+        p=Path(path)
+        risk=download_risk(p.name) or download_risk(request.downloadFileName())
+        if self.config['risk_warnings'] and risk:
+            if QMessageBox.warning(self,'Potentially dangerous download',risk+' Save this file anyway?',
+                    QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
+                request.cancel()
+                return
+        request.setDownloadDirectory(str(p.parent)); request.setDownloadFileName(p.name); self.record_download(request,p); request.accept(); self.play_scientist('download'); self.notify('Download started. Files are never opened automatically.',5000)
     def private_window(self):
         w=Browser(True,(self.config['search_engine'],self.config['custom_search']),(self.config['theme'],self.config['ui_sounds'],self.config['scientist_sounds'],self.config['scientist_extreme']),None,self.config,self.profile_name)
         self.children_windows.append(w)
@@ -647,6 +667,7 @@ class Browser(QMainWindow, BrowserFeatures):
         if self.download_jobs and QMessageBox.question(self,"Active downloads","Close Froggo and interrupt active downloads?")!=QMessageBox.StandardButton.Yes: event.ignore(); return
         self.persist_session(); self.session_timer.stop(); self.sounds.stop()
         self.sleep_timer.stop()
+        self.clear_on_exit()
         if not self.private:
             try: self.marker.unlink(missing_ok=True)
             except OSError: pass
@@ -671,4 +692,16 @@ if __name__=='__main__':
     app.setWindowIcon(QIcon(str(ROOT/'frog.ico')))
     base=Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)); data=profile_path(base,name); data.mkdir(parents=True,exist_ok=True); lock=QLockFile(str(data/'profile.lock')); lock.setStaleLockTime(0)
     if not lock.tryLock(0): QMessageBox.warning(None,'Froggo','This profile is already open (or its lock could not be acquired).'); sys.exit(1)
-    window=Browser(profile_name=name); window.show(); sys.exit(app.exec())
+    if any((data/f).exists() for f in FILES):
+        response=QMessageBox.question(None,'Protect existing Froggo data',
+            'This release will encrypt existing settings, history, bookmarks and tab backups for this Windows account. '
+            'Older versions cannot read these files. Back up your profile before upgrading and do not reopen it in an older version. '
+            'Choose No to exit without migrating. Proceed?',
+            QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)
+        if response!=QMessageBox.StandardButton.Yes: sys.exit(0)
+    try:
+        window=Browser(profile_name=name)
+    except RuntimeError as exc:
+        QMessageBox.critical(None,'Froggo startup',str(exc))
+        sys.exit(1)
+    window.show(); sys.exit(app.exec())
