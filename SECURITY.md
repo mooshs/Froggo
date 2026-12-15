@@ -2,7 +2,7 @@
 
 ## Scope
 
-The 0.3.x releases and 0.4.0 through 0.5.0 builds are experimental Windows x64 builds. No version has received an independent security audit. Do not rely on it for sensitive activity. The maintainer reviews issues against current development code. There is no guaranteed patch timetable or backport schedule.
+The 0.3.x releases and 0.4.0 through 0.5.1 builds are experimental Windows x64 builds. No version has received an independent security audit. Do not rely on it for sensitive activity. The maintainer reviews issues against current development code. There is no guaranteed patch timetable or backport schedule.
 
 ## Reporting vulnerabilities
 

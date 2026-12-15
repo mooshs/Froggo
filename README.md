@@ -1,10 +1,10 @@
-# Froggo Browser 0.5.1 development build
+# Froggo Browser 0.5.1
 
 ## Changes in 0.5.1
 
 Froggo home is now the default for startup, Home and new tabs. Its search box uses your selected search engine or opens a web address. The bundled logo, icons and layout require no external requests. Choose Customize to change the wallpaper, hide shortcuts, or add the date, statistics and pet frog.
 
-Existing Google home settings switch to Froggo once unless you turned off fast local tabs. Custom URLs, search provider home pages and saved sessions stay intact. To switch back, choose Settings > General > New tab / Home. The public download below is still 0.5.0.
+Existing Google home settings switch to Froggo once unless you turned off fast local tabs. Custom URLs, search provider home pages and saved sessions stay intact. To switch back, choose Settings > General > New tab / Home.
 
 ## Changes in 0.5.0
 
@@ -43,9 +43,9 @@ The local Froggo home page has a hopping frog that respects reduced motion. Norm
 
 An experimental, privacy-focused browser for Windows 10 and 11 x64, built with PySide6 and Qt WebEngine.
 
-## [Download the 0.5.0 Windows build with source and EXE](https://github.com/mooshs/Froggo/releases/tag/v0.5.0)
+## [Download the 0.5.1 Windows build with source and EXE](https://github.com/mooshs/Froggo/releases/tag/v0.5.1)
 
-Choose **Froggo-0.5.0-Windows-x64.zip**, use **Extract All**, then double-click **Froggo.exe**. Keep the Source folder beside it. Python is included. The first launch downloads about 259 MB of Qt packages from PyPI and verifies them against bundled SHA-256 hashes. Keep at least 1 GB free. No administrator access or PyInstaller is required.
+Choose **Froggo-0.5.1-Windows-x64.zip**, use **Extract All**, then double-click **Froggo.exe**. Keep the Source folder beside it. Python is included. The first launch downloads about 259 MB of Qt packages from PyPI and verifies them against bundled SHA-256 hashes. Keep at least 1 GB free. No administrator access or PyInstaller is required.
 
 Run Source/CreateShortcuts.bat for optional shortcuts. The browser is unsigned and experimental. Avoid sensitive browsing. Back up your profile before upgrading. Close older versions, extract each new Windows release into a fresh folder and recreate shortcuts. Removing the extracted folder leaves the browser profile intact.
 

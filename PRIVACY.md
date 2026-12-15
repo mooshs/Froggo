@@ -1,6 +1,6 @@
 # Froggo privacy policy
 
-Applies to the 0.3.x Windows releases and 0.4.0 through 0.5.0 builds. Froggo is an experimental browser maintained by [mooshs](https://github.com/mooshs). It has no Froggo-operated telemetry, account sync or remote history service. It is not an anonymity tool.
+Applies to the 0.3.x Windows releases and 0.4.0 through 0.5.1 builds. Froggo is an experimental browser maintained by [mooshs](https://github.com/mooshs). It has no Froggo-operated telemetry, account sync or remote history service. It is not an anonymity tool.
 
 ## New in 0.5.0
 
