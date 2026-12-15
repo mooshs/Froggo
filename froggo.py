@@ -1,3 +1,4 @@
+from app_menu import AppMenu, menu_entries
 from profile_crypto import FILES, migrate, write_private
 import sys, json, threading, argparse, copy
 import PySide6
@@ -168,7 +169,7 @@ class Browser(QMainWindow, BrowserFeatures):
         self.action(scientist,'Scientist soundboard...',self.scientist_soundboard)
         self.action(scientist,'Stop sound',self.sounds.stop)
         options=self.tools.addMenu('Options'); self.action(options,'Search Engine...',self.search_options)
-        helpmenu=bar.addMenu('&Help'); self.action(helpmenu,'About Froggo',lambda:QMessageBox.about(self,'Froggo','Froggo 0.3.2\nChromium via Qt WebEngine\nClassic and modern themes with advanced ad and tracker filtering.\nExperimental browser; not independently security audited.'))
+        helpmenu=bar.addMenu('&Help'); self.action(helpmenu,'About Froggo',lambda:QMessageBox.about(self,'Froggo','Froggo 0.3.3\nChromium via Qt WebEngine\nClassic and modern themes with advanced ad and tracker filtering.\nExperimental browser; not independently security audited.'))
 
         nav=QToolBar('Standard Buttons'); nav.setMovable(False); self.addToolBar(nav)
         self.nav_icons=[]
@@ -185,7 +186,9 @@ class Browser(QMainWindow, BrowserFeatures):
         self.addToolBarBreak()
         addr=QToolBar('Address'); addr.setMovable(False); self.addToolBar(addr)
         self.app_menu_button=QToolButton(self); self.app_menu_button.setObjectName('appMenuButton'); self.app_menu_button.setText('☰'); self.app_menu_button.setToolTip('Froggo menu'); self.app_menu_button.setAccessibleName('Froggo menu'); self.app_menu_button.setMinimumWidth(34)
-        self.app_menu=QMenu(self.app_menu_button); self.app_menu.setMinimumWidth(260); self.app_menu_button.setMenu(self.app_menu); self.app_menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup); addr.addWidget(self.app_menu_button); self.app_menu.aboutToShow.connect(self.populate_app_menu)
+        self.app_menu=AppMenu(self)
+        self.app_menu_button.clicked.connect(self.app_menu.open_menu)
+        addr.addWidget(self.app_menu_button)
         label=QLabel('Address'); label.setObjectName('toolbarLabel'); self.address_label=addr.addWidget(label)
         self.address.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         addr.addWidget(self.address)
@@ -263,7 +266,7 @@ class Browser(QMainWindow, BrowserFeatures):
         self.new_tab_button.setFixedWidth(28 if modern else 30)
         self.tab_space.setFixedSize(self.new_tab_button.width()+4,20)
         self.toolbar_config()
-        self.tabs.setDocumentMode(modern)
+        # Document mode paints a split native baseline under the tabs and corner spacer.
         self.plus_timer.start(0)
         self.tabs.tabBar().setExpanding(False)
     def set_theme(self, name):
@@ -303,6 +306,14 @@ class Browser(QMainWindow, BrowserFeatures):
         if allows_event(event, self.config['scientist_sounds'], extreme, self.config['scientist_in_page']):
             self.sounds.play_scientist(event, extreme=extreme)
     def eventFilter(self, obj, event):
+        if self.app_menu.isVisible():
+            if obj is self and event.type() in (QEvent.Type.Resize,QEvent.Type.Move):
+                self.app_menu.fit()
+            elif obj is self and event.type()==QEvent.Type.WindowDeactivate:
+                self.app_menu.hide()
+            elif event.type()==QEvent.Type.MouseButtonPress and isinstance(obj,QWidget):
+                if obj is not self.app_menu_button and obj is not self.app_menu and not self.app_menu.isAncestorOf(obj):
+                    self.app_menu.hide()
         if (obj is self.strip or obj is self.tabs) and event.type() in (
                 QEvent.Type.Resize,QEvent.Type.LayoutRequest,QEvent.Type.Show,
                 QEvent.Type.Move,QEvent.Type.Paint):
@@ -402,21 +413,33 @@ class Browser(QMainWindow, BrowserFeatures):
             QMessageBox.information(self,'YouTube playback diagnostics',header+state.failure_summary()+'\nCurrent playback\n'+str(data)+'\n\nCompatibility mode removes player-response modifications in this tab only. If playback still fails, compare with site blocking off, and check engine codec support. No security settings are changed by diagnostics.')
         v.page().runJavaScript(VIDEO_DIAGNOSTICS,QWebEngineScript.ScriptWorldId.ApplicationWorld.value,result)
     def populate_app_menu(self):
-        m=self.app_menu; m.clear()
+        def key(label):
+            return self.key_actions[label][0]
+
+        history=[('Show history',key('Browsing history...')),
+                 ('Reopen closed tab',key('Reopen closed tab')),
+                 ('Recently closed tabs',self.recent_menu_widget)]
+        if not self.private:
+            history.append(('Open previous session',self.restore_backup))
+        page=[('Find in page',key('Find in page')),('Reader mode',key('Reader mode')),None,
+              ('Zoom in',key('Zoom in')),('Zoom out',key('Zoom out')),('Reset zoom',key('Reset zoom'))]
+        privacy=[('Privacy dashboard',self.privacy_dashboard),('Site permissions',self.permissions_dialog),
+                 None,('Protection status',self.show_protection_status),
+                 ('Blocked requests',self.show_blocked),('Toggle site adblocking',self.toggle_site)]
+        customize=[('Themes',self.appearance_menu),('Tabs and address bar',self.tab_options),
+                   ('Buttons and shortcuts',self.customize),('Froggo home',self.home_options)]
+        tools=[('Tab groups',self.groups_manager),('Scientist soundboard',self.scientist_soundboard),
+               ('YouTube',[('Playback diagnostics',self.youtube_diagnostics),
+                           ('Toggle compatibility mode',self.toggle_youtube_compatibility)]),
+               ('Developer tools',self.devtools)]
+        if not self.private:
+            tools.insert(0,('Profile: '+self.profile_name,self.profile_manager))
         if self.config['theme'] in MODERN_THEMES:
-            classic=m.addMenu('All menus')
-            for action in self.menuBar().actions():
-                if action.menu(): classic.addMenu(action.menu())
-            self.action(m,'Add favorite',self.bookmark)
-        a=m.addAction('Profile: '+self.profile_name.replace('&','&&')); a.triggered.connect(self.profile_manager)
-        m.addSeparator()
-        for label,fn in [('New tab',lambda:self.new_tab(self.home())),('New private window',self.private_window),('Reopen closed tab',self.reopen_closed)]: self.action(m,label,fn)
-        m.addSeparator()
-        for label,fn in [('History',self.history_manager),('Bookmarks',self.bookmark_manager),('Tab groups',self.groups_manager),('Downloads',self.download_manager)]: self.action(m,label,fn)
-        m.addSeparator()
-        for label,fn in [('Find in page',self.find),('Zoom in',lambda:self.zoom(.1)),('Zoom out',lambda:self.zoom(-.1)),('Reset zoom',lambda:self.view().setZoomFactor(1))]: self.action(m,label,fn)
-        m.addSeparator(); self.power_menu(m)
-        m.addSeparator(); self.action(m,'Settings',self.settings_dialog); self.action(m,'Protection status',self.show_protection_status); self.action(m,'Blocked request inspector',self.show_blocked); self.action(m,'Toggle site adblocking',self.toggle_site); self.action(m,'YouTube playback diagnostics',self.youtube_diagnostics); self.action(m,'Toggle YouTube compatibility mode (this tab)',self.toggle_youtube_compatibility); self.action(m,'Scientist soundboard',self.scientist_soundboard); self.action(m,'Developer tools',self.devtools); m.addSeparator(); self.action(m,'Exit',self.close)
+            tools.extend([None,('All menus',menu_entries(self.menuBar()))])
+        return [('New tab',key('New tab')),('New private window',key('New private window')),None,
+                ('History',history),('Bookmarks',self.favs),('Downloads',key('Downloads...')),None,
+                ('Page tools',page),('Privacy and security',privacy),('Customize',customize),
+                ('More tools',tools),None,('Settings',key('Internet Options...')),('Exit',self.close)]
 
     def auto_filters(self):
         if self.closing: return

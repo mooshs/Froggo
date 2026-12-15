@@ -1,4 +1,4 @@
-Froggo Browser 0.3.2 preview | Windows 10 and 11 x64
+Froggo Browser 0.3.3 | Windows 10 and 11 x64
 
 1. Right-click the downloaded ZIP and choose Extract All.
 2. Open the extracted folder and double-click Froggo.exe.
@@ -23,6 +23,6 @@ C# launcher source: Source\portable\Launcher.cs
 Build instructions: Source\README.md
 Security limitations: Source\SECURITY.md
 
-Experimental preview. The EXE is not Authenticode-signed.
+Experimental software. The EXE is not Authenticode-signed.
 No personal game recordings are included.
 https://github.com/mooshs/Froggo

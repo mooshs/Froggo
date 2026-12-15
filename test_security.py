@@ -138,7 +138,7 @@ class Updates(Temp):
         with self.assertRaises(ValueError): updates.unpack(path,'0.3.1',meta,self.root)
 
     def test_failed_setup_retains_active_version_and_rollback(self):
-        v='0.3.3'
+        v='0.3.4'
         path=self.root/(v+'.zip')
         with ZipFile(path,'w') as z: z.writestr('Froggo-'+v+'/bootstrap.py','')
         meta=dict(size=path.stat().st_size,sha256=hashlib.sha256(path.read_bytes()).hexdigest())

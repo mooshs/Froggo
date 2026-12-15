@@ -1,12 +1,16 @@
-# Froggo Browser 0.3.2 preview
+# Froggo Browser 0.3.3
 
 An experimental, privacy-focused browser for Windows 10 and 11 x64, built with PySide6 and Qt WebEngine.
 
-## [Download the Windows preview with source and EXE](https://github.com/mooshs/Froggo/releases/tag/v0.3.2)
+## [Download the Windows build with source and EXE](https://github.com/mooshs/Froggo/releases/tag/v0.3.3)
 
-Choose **Froggo-0.3.2-Windows-x64.zip**, use **Extract All**, then double-click **Froggo.exe**. Keep the Source folder beside it. Python is included. The first launch downloads about 259 MB of Qt packages from PyPI and verifies them against bundled SHA-256 hashes. Keep at least 1 GB free. No administrator access or PyInstaller is required.
+Choose **Froggo-0.3.3-Windows-x64.zip**, use **Extract All**, then double-click **Froggo.exe**. Keep the Source folder beside it. Python is included. The first launch downloads about 259 MB of Qt packages from PyPI and verifies them against bundled SHA-256 hashes. Keep at least 1 GB free. No administrator access or PyInstaller is required.
 
 Run Source/CreateShortcuts.bat for optional shortcuts. The browser is unsigned and experimental. Avoid sensitive browsing. Back up your profile before upgrading. Close older versions, extract each new Windows release into a fresh folder and recreate shortcuts. Removing the extracted folder leaves the browser profile intact.
+
+## 0.3.3 compact menu
+
+The hamburger menu groups commands into 11 main rows. Nested lists open in the same panel, with scrolling on short windows. Use Left or Backspace to go back and Escape to dismiss. In modern themes, More tools > All menus opens the classic commands. Modern Dark and Modern Light also remove the split gray border behind the tabs.
 
 ## 0.3.2 Windows launcher
 
@@ -29,7 +33,7 @@ These fixes are included in 0.3.2.
 
 Open **Privacy and security** from the hamburger menu for history retention, clear-on-exit choices, active-site storage controls, Standard and Strict tracking modes, Global Privacy Control, optional Phishing.Database and HaGeZi feeds, download warnings, Defender scanning and update settings. OpenPhish remains in Settings > Security. Enabling Strict mode can break embedded content.
 
-Windows portable builds can opt into signed stable updates on restart. Rollback.bat restores the previous application after a successful side-by-side update. The preview itself requires a manual download. Read [SECURITY.md](SECURITY.md) for verification and limitations, and [PRIVACY.md](PRIVACY.md) for storage and network behavior.
+Windows portable builds can opt into signed stable updates on restart. Rollback.bat restores the previous application after a successful side-by-side update. The 0.3.0 preview requires a manual download. Read [SECURITY.md](SECURITY.md) for verification and limitations, and [PRIVACY.md](PRIVACY.md) for storage and network behavior.
 
 ## Contributors
 
@@ -37,7 +41,7 @@ Created and maintained by [mooshs](https://github.com/mooshs) with development a
 
 ## v0.2.10 - Windows distribution
 
-The Windows ZIP includes the official [Python 3.15.2 x64 embedded runtime](https://www.python.org/downloads/release/python-3152/) and its license. A private packages folder keeps Qt separate from system Python. To build from source, download the Windows embeddable package (64-bit) from that release, then run `py -3 portable/build.py python-3.15.2-embed-amd64.zip Froggo-0.3.2-Windows-x64.zip`.
+The Windows ZIP includes the official [Python 3.15.2 x64 embedded runtime](https://www.python.org/downloads/release/python-3152/) and its license. A private packages folder keeps Qt separate from system Python. To build from source, download the Windows embeddable package (64-bit) from that release, then run `py -3 portable/build.py python-3.15.2-embed-amd64.zip Froggo-0.3.3-Windows-x64.zip`.
 
 ## Source checkout
 
