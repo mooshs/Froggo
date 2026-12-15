@@ -29,6 +29,15 @@ class DataTests(unittest.TestCase):
     def test_session(self):
         items=[{'url':'https://example.com','group':'Games'}, {'url':'froggo://home/'}, {'url':'file:///C:/secret'}, {'url':'javascript:alert(1)'}, {'url':'https://user:pass@example.com'}, None]
         self.assertEqual(clean_session(items),[{'url':'https://example.com','group':'Games'},{'url':'froggo://home/','group':''}]); self.assertEqual(len(clean_session(items[:1]*101)),100)
+    def test_fast_new_tab_only_overrides_google(self):
+        self.assertEqual(resolve_new_tab(DEFAULTS), LOCAL_HOME)
+        self.assertEqual(resolve_home(DEFAULTS), GOOGLE_HOME)
+        self.assertEqual(resolve_new_tab(dict(DEFAULTS,fast_new_tabs=False)), GOOGLE_HOME)
+        for mode in HOME_MODES[1:]:
+            config=dict(DEFAULTS,new_tab_mode=mode,new_tab_url='https://example.org/',
+                        search_engine='Google',custom_search='')
+            self.assertEqual(resolve_new_tab(config),resolve_home(config))
+
     def test_google_home_default(self):
         c=dict(DEFAULTS,search_engine='DuckDuckGo',custom_search='')
         self.assertEqual(resolve_home(c),GOOGLE_HOME)

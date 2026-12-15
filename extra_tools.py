@@ -264,7 +264,7 @@ class DesktopTools:
                 direction = ('Left' if x<0 else 'Right') if abs(x)>abs(y) else ('Up' if y<0 else 'Down')
                 action = self.config['gestures'].get(direction)
                 fn = {'Back':v.back,'Forward':v.forward,'Reload':v.reload,
-                      'New tab':lambda:self.new_tab(self.home()),'Search tabs':self.search_tabs,
+                      'New tab':lambda:self.open_new_tab(),'Search tabs':self.search_tabs,
                       'Close tab':lambda:self.close_tab(self.tabs.indexOf(v))}.get(action)
                 if fn:
                     QTimer.singleShot(0,fn)

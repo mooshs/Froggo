@@ -1,4 +1,4 @@
-Froggo Browser 0.5.0 development build | Windows 10 and 11 x64
+Froggo Browser 0.5.0 | Windows 10 and 11 x64
 
 1. Right-click the downloaded ZIP and choose Extract All.
 2. Open the extracted folder and double-click Froggo.exe.

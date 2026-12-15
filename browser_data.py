@@ -5,7 +5,7 @@ from urllib.parse import urlsplit, urlunsplit
 from html.parser import HTMLParser
 from html import escape
 
-DEFAULTS = dict(containers=[],reject_cookies=False,tab_previews=False,auto_memory=True,
+DEFAULTS = dict(fast_new_tabs=True,containers=[],reject_cookies=False,tab_previews=False,auto_memory=True,
     tracker_sounds=False,home_date=False,home_stats=False,home_pet=False,frog_pet={},startup_sound=False,history_days=0, clear_history_exit=False, clear_downloads_exit=False,
     clear_sessions_exit=False, clear_cookies_exit=False, clear_cache_exit=False,
     restrict_third_party=False, global_privacy=False, tracking_mode='Standard',
@@ -21,6 +21,12 @@ DEFAULTS = dict(containers=[],reject_cookies=False,tab_previews=False,auto_memor
 GOOGLE_HOME = 'https://www.google.com/'
 LOCAL_HOME = 'froggo://home/'
 HOME_MODES = ('Google homepage', 'Search provider', 'Custom URL', 'Froggo home')
+
+def resolve_new_tab(config):
+    if config.get('fast_new_tabs',True) and config.get('new_tab_mode','Google homepage')=='Google homepage':
+        return LOCAL_HOME
+    return resolve_home(config)
+
 
 def resolve_home(config):
     from search_engines import home_url

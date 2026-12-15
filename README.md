@@ -1,6 +1,8 @@
-# Froggo Browser 0.5.0 development build
+# Froggo Browser 0.5.0
 
 ## Changes in 0.5.0
+
+With the default Google homepage, **Ctrl+T** and **+** now open Froggo home locally and focus the address bar immediately. Startup and Home still use Google unless a saved session or custom home is configured. To use Google for every new tab, turn off **Fast local new tabs when Home is Google** in Settings > General. Custom URLs and search provider home pages keep their existing behavior.
 
 Right-click **+** or press **Ctrl+Alt+N** to open a container. Choose Work, Gaming, Banking, Shopping, Social or create a name. Right-click a web tab to open a copy of its address in another container. The colored label beside the address identifies your container. Ordinary new tabs use Default.
 
@@ -33,13 +35,11 @@ Open **More tools > Browser tools** or the classic **Tools** menu for these feat
 
 The local Froggo home page has a hopping frog that respects reduced motion. Normal scientist reactions include failed loads when page reactions are enabled. Closing a tab retains its separate randomized scream.
 
-The download below is the last public release, without the development features above.
-
 An experimental, privacy-focused browser for Windows 10 and 11 x64, built with PySide6 and Qt WebEngine.
 
-## [Download the 0.3.3 Windows build with source and EXE](https://github.com/mooshs/Froggo/releases/tag/v0.3.3)
+## [Download the 0.5.0 Windows build with source and EXE](https://github.com/mooshs/Froggo/releases/tag/v0.5.0)
 
-Choose **Froggo-0.3.3-Windows-x64.zip**, use **Extract All**, then double-click **Froggo.exe**. Keep the Source folder beside it. Python is included. The first launch downloads about 259 MB of Qt packages from PyPI and verifies them against bundled SHA-256 hashes. Keep at least 1 GB free. No administrator access or PyInstaller is required.
+Choose **Froggo-0.5.0-Windows-x64.zip**, use **Extract All**, then double-click **Froggo.exe**. Keep the Source folder beside it. Python is included. The first launch downloads about 259 MB of Qt packages from PyPI and verifies them against bundled SHA-256 hashes. Keep at least 1 GB free. No administrator access or PyInstaller is required.
 
 Run Source/CreateShortcuts.bat for optional shortcuts. The browser is unsigned and experimental. Avoid sensitive browsing. Back up your profile before upgrading. Close older versions, extract each new Windows release into a fresh folder and recreate shortcuts. Removing the extracted folder leaves the browser profile intact.
 

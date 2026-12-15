@@ -91,7 +91,7 @@ class PowerTools:
         layout = QVBoxLayout(pane)
         layout.setContentsMargins(3,3,3,3)
         add = QPushButton('+  New tab')
-        add.clicked.connect(lambda:self.new_tab(self.home()))
+        add.clicked.connect(lambda:self.open_new_tab())
         layout.addWidget(add)
         self.rows = QListWidget()
         layout.addWidget(self.rows)

@@ -43,7 +43,11 @@ class Containers:
             if name not in self.container_names():
                 self.config['containers'].append(name)
                 self.save()
-        self.new_tab(url or self.home(),container='' if name=='Default' else name)
+        container='' if name=='Default' else name
+        if url:
+            self.new_tab(url,container=container)
+        else:
+            self.open_new_tab(container)
 
     def container_tab(self):
         self.pick_container()

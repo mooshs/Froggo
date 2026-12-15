@@ -18,7 +18,7 @@ from advanced_blocking import Engine
 from subscriptions import SOURCES, read_cached, update as update_subscriptions
 from search_engines import ENGINES, CUSTOM, DEFAULT_ENGINE, normalize_settings, validate_template, search_url, home_url
 
-from browser_data import BOOKMARK_LIMIT, DEFAULTS, profile_path, profile_id, web_url, resolve_home, migrate_home
+from browser_data import BOOKMARK_LIMIT, DEFAULTS, profile_path, profile_id, web_url, resolve_home, resolve_new_tab, migrate_home
 from protections import blocked_reason, suspicious, download_risk, strict_tracker
 from browser_features import BrowserFeatures, register_home_scheme, HOME
 ROOT = Path(__file__).resolve().parent
@@ -130,7 +130,7 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools, Containers, FroggoTool
         if private and search_preferences is not None:
             self.config['search_engine'], self.config['custom_search'] = search_preferences
         if private and protection is not None:
-            for key in ('blocking','https_only','javascript','sites','custom_rules','filter_lists','cosmetic','phishing_enabled','phishing_feed','scientist_volume','scientist_frequency','scientist_in_page','youtube_video_experimental','custom_sound_pack','new_tab_mode','new_tab_url','toolbar_hidden','toolbar_buttons','toolbar_order','shortcuts','vertical_tabs','autocomplete','sleep_minutes','reject_cookies','auto_memory','wallpaper','phishing_domains','malware_domains','warn_lookalikes','risk_warnings','defender_scan','tracking_mode','restrict_third_party','global_privacy'):
+            for key in ('blocking','https_only','javascript','sites','custom_rules','filter_lists','cosmetic','phishing_enabled','phishing_feed','scientist_volume','scientist_frequency','scientist_in_page','youtube_video_experimental','custom_sound_pack','new_tab_mode','fast_new_tabs','new_tab_url','toolbar_hidden','toolbar_buttons','toolbar_order','shortcuts','vertical_tabs','autocomplete','sleep_minutes','reject_cookies','auto_memory','wallpaper','phishing_domains','malware_domains','warn_lookalikes','risk_warnings','defender_scan','tracking_mode','restrict_third_party','global_privacy'):
                 value=protection[key]; self.config[key]=list(value) if isinstance(value,list) else value
         self.config['filter_lists']=[n for n in SOURCES if n in self.config['filter_lists']]
         self.config['sites']=[n for n in self.config['sites'] if isinstance(n,str)]
@@ -164,7 +164,7 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools, Containers, FroggoTool
         self.search=QLineEdit(); self.search.setObjectName('searchBar'); self.search.setPlaceholderText('Search ' + self.config['search_engine']); self.search.setMaximumWidth(220); self.search.returnPressed.connect(lambda:self.navigate(self.search.text(),True))
 
         bar=self.menuBar()
-        self.file=bar.addMenu('&File'); self.action(self.file,'New tab',lambda:self.new_tab(self.home()),'Ctrl+T'); self.action(self.file,'New private window',self.private_window,'Ctrl+Shift+P'); self.action(self.file,'Close tab',lambda:self.close_tab(self.tabs.currentIndex()),'Ctrl+W'); self.action(self.file,'Exit',self.close)
+        self.file=bar.addMenu('&File'); self.action(self.file,'New tab',lambda:self.open_new_tab(),'Ctrl+T'); self.action(self.file,'New private window',self.private_window,'Ctrl+Shift+P'); self.action(self.file,'Close tab',lambda:self.close_tab(self.tabs.currentIndex()),'Ctrl+W'); self.action(self.file,'Exit',self.close)
         self.action(self.file,'Reopen closed tab',self.reopen_closed,'Ctrl+Shift+T'); self.recent_menu_widget=self.file.addMenu('Recently closed tabs'); self.recent_menu_widget.aboutToShow.connect(self.recent_menu); self.action(self.file,'User profiles...',self.profile_manager)
         edit=bar.addMenu('&Edit'); self.action(edit,'Find in page',self.find,'Ctrl+F'); self.action(edit,'Address bar',self.address.setFocus,'Ctrl+L')
         view=bar.addMenu('&View'); self.action(view,'Zoom in',lambda:self.zoom(.1),'Ctrl++'); self.action(view,'Zoom out',lambda:self.zoom(-.1),'Ctrl+-'); self.action(view,'Reset zoom',lambda:self.view().setZoomFactor(1),'Ctrl+0'); self.action(view,'Reload',lambda:self.view().reload(),'Ctrl+R')
@@ -229,7 +229,7 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools, Containers, FroggoTool
         links=QToolBar('Links'); links.setMovable(False); self.addToolBar(links)
         links.addAction('Favorites', self.show_favorites)
         links.addAction('Add favorite', self.bookmark)
-        links.addAction('New tab', lambda:self.new_tab(self.home()))
+        links.addAction('New tab', lambda:self.open_new_tab())
         self.block_action=links.addAction('Blocking: ON', self.toggle_site)
         links.addAction('Search Engine', self.search_options)
 
@@ -246,7 +246,7 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools, Containers, FroggoTool
         for menu in (self.file,edit,view,self.favs,self.tools,helpmenu,options):
             menu.aboutToShow.connect(lambda: self.play_sound('menu'))
         self.tabs.tabBarClicked.connect(lambda _index: self.play_sound('tab'))
-        self.new_tab_button=QToolButton(self.tabs); self.new_tab_button.setObjectName('newTabButton'); self.new_tab_button.setText('+'); self.new_tab_button.setToolTip('New tab (Ctrl+T)'); self.new_tab_button.setAccessibleName('New tab'); self.new_tab_button.setFixedWidth(30); self.new_tab_button.clicked.connect(lambda:self.new_tab(self.home())); self.tab_space=TabSpacer(self.tabs)
+        self.new_tab_button=QToolButton(self.tabs); self.new_tab_button.setObjectName('newTabButton'); self.new_tab_button.setText('+'); self.new_tab_button.setToolTip('New tab (Ctrl+T)'); self.new_tab_button.setAccessibleName('New tab'); self.new_tab_button.setFixedWidth(30); self.new_tab_button.clicked.connect(lambda:self.open_new_tab()); self.tab_space=TabSpacer(self.tabs)
         self.new_tab_button.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.new_tab_button.customContextMenuRequested.connect(lambda _:self.container_tab())
         self.tabs.setCornerWidget(self.tab_space,Qt.Corner.TopRightCorner)
@@ -555,6 +555,15 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools, Containers, FroggoTool
             write_private(self.data/'settings.json.dpapi',self.config)
         except OSError as exc: self.notify(str(exc),5000)
     def view(self): return self.tabs.currentWidget()
+    def open_new_tab(self,container=''):
+        target=resolve_new_tab(self.config)
+        v=self.new_tab(target,container=container)
+        if target==HOME:
+            v.fresh_local_entry=True
+            self.address.clear()
+            self.address.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        return v
+
     def new_tab(self,url=None,*,container=''):
         profile=self.profile_for(container)
         v=QWebEngineView(); v.pinned=False; v.idle_since=None; v.frog_recovery=PlaybackRecovery(); v.frog_group=''; v.frog_pending_url=url or ''; v.container=container; v.setPage(Page(self,profile,v)); self.install_video_script(v.page()); idx=self.tabs.addTab(v,('['+container+'] ' if container else '')+'New tab'); self.tabs.setCurrentIndex(idx)
@@ -602,14 +611,19 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools, Containers, FroggoTool
             return
         self.play_scientist('close_tab')
         w=self.tabs.widget(i); w.frog_recovery.navigation(); self.remember_closed(w); self.tabs.removeTab(i); w.deleteLater(); self.schedule_session(); self.refresh_rows()
-        if not self.tabs.count(): self.new_tab(self.home())
-    def sync(self,*_):
+        if not self.tabs.count(): self.open_new_tab()
+    def sync(self,tab_index=None):
         v=self.view()
         if v is None:return
         if self.extensions_ui: self.extensions_ui.sync_pins()
         self.style_container(v)
         self.container_badge.setVisible(bool(v.container))
-        self.address.setText(v.url().toString()); self.setWindowTitle(f'{v.title() or "New tab"} - Froggo'+(' (Private)' if self.private else '')+(' ['+self.profile_name+']' if self.profile_name!='default' else '')); self.update_status()
+        # A delayed local navigation must not overwrite the first keystrokes.
+        if tab_index is not None or v.url().toString()!=HOME or not self.address.hasFocus():
+            v.fresh_local_entry=False
+        if not getattr(v,'fresh_local_entry',False):
+            self.address.setText(v.url().toString())
+        self.setWindowTitle(f'{v.title() or "New tab"} - Froggo'+(' (Private)' if self.private else '')+(' ['+self.profile_name+']' if self.profile_name!='default' else '')); self.update_status()
     def show_extensions(self):
         if self.extensions_ui is None:
             QMessageBox.information(self,'Extensions','Extensions require a normal profile and a compatible Qt build.')
