@@ -67,7 +67,10 @@ class BrowserFeatures(PowerTools):
             lines=[]; newer=False
             if check:
                 try:
-                    latest,newer=check_release(PySide6.__version__); lines.append(f'Installed PySide6: {PySide6.__version__}; latest stable on PyPI: {latest}.'+(' Update available. Close Froggo and run UpdateEngine.bat.' if newer else ' No newer package reported; this does not establish security.'))
+                    update = (' Check for a new Windows package at https://github.com/mooshs/Froggo/releases/latest'
+                              if (Path(__file__).parent/'runtime'/'python.exe').exists()
+                              else ' Close Froggo and run UpdateEngine.bat.')
+                    latest,newer=check_release(PySide6.__version__); lines.append(f'Installed PySide6: {PySide6.__version__}; latest stable on PyPI: {latest}.'+(' Update available.'+update if newer else ' No newer package reported; this does not establish security.'))
                 except Exception as exc: lines.append(f'Release check failed: {exc}')
             if feed:
                 try: lines.append(update_feed(path,force))

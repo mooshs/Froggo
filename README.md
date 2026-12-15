@@ -1,8 +1,24 @@
-# Froggo 0.2.9 (experimental)
+# Froggo Browser 0.2.10
 
-IE-inspired browser shell powered by Chromium through PySide6 Qt WebEngine. Windows 10/11 target; Python 3.11 or 3.12 x64 recommended. No administrator permissions, EXE bundling, or automatic browser-engine updater. Qt dependencies are installed into a local .venv from PyPI.
+An experimental, privacy-focused browser for Windows 10 and 11 x64, built with PySide6 and Qt WebEngine.
 
-A privacy-first web browser for Windows. Experimental software.
+## [Download Froggo for Windows](https://github.com/mooshs/Froggo/releases/latest)
+
+Choose **Froggo-0.2.10-Windows-x64.zip**, use **Extract All**, then double-click **Start Froggo.bat**. Python is included. The first launch downloads about 259 MB of Qt packages from PyPI and verifies them against bundled SHA-256 hashes. Keep at least 1 GB free. No administrator access or PyInstaller is required.
+
+Run CreateShortcuts.bat for optional shortcuts. The browser is unsigned and experimental. Avoid sensitive browsing. Back up your profile before upgrading. Close older versions, extract each new Windows release into a fresh folder and recreate shortcuts. Removing the extracted folder leaves the browser profile intact.
+
+## Contributors
+
+Created and maintained by [mooshs](https://github.com/mooshs) with development assistance from **OpenAI Codex (ChatGPT)**. See [contributors](CONTRIBUTORS.md).
+
+## v0.2.10 - Windows distribution
+
+The Windows ZIP includes the official [Python 3.15.2 x64 embedded runtime](https://www.python.org/downloads/release/python-3152/) and its license. A private packages folder keeps Qt separate from system Python. To build from source, download the Windows embeddable package (64-bit) from that release, then run `py -3 portable/build.py python-3.15.2-embed-amd64.zip Froggo-0.2.10-Windows-x64.zip`.
+
+## Source checkout
+
+The following setup steps apply only to a source checkout or GitHub's automatic source archives. Use 64-bit Python 3.11 or newer with the Windows py launcher.
 
 **Public source edition** - Personal game sound recordings are excluded. The audio features accept your own compatible WAV files. See the clip names in scientist_sounds.py and ui_sounds.py. For a clone, run Install.bat from the repository folder and then Launch.bat. Tests use temporary silent fixtures when the optional audio pack is absent.
 

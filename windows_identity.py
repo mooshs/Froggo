@@ -105,7 +105,9 @@ def _create_link(ole, destination, pythonw):
 def create_shortcuts():
     if sys.platform != 'win32':
         raise OSError('Shortcuts are supported on Windows only.')
-    pythonw = ROOT/'.venv'/'Scripts'/'pythonw.exe'
+    pythonw = ROOT/'runtime'/'pythonw.exe'
+    if not pythonw.is_file():
+        pythonw = ROOT/'.venv'/'Scripts'/'pythonw.exe'
     if not pythonw.is_file():
         raise OSError('Run Install.bat first.')
     ole = C.WinDLL('ole32'); shell = C.WinDLL('shell32')
