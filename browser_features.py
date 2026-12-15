@@ -135,6 +135,12 @@ class BrowserFeatures(PowerTools, Privacy):
                 if session_url(url):
                     if i==self.tabs.currentIndex(): active=len(entries)
                     entries.append(tab_record(url,v.frog_group,v.pinned,v.page().isAudioMuted()))
+            if getattr(self,'pane',None):
+                _,v,i=self.pane
+                url=v.url().toString()
+                if session_url(url):
+                    entries.insert(i,tab_record(url,v.frog_group,v.pinned,v.page().isAudioMuted()))
+                    if i<=active: active+=1
             self.config['session'], self.config['session_active'] = session_snapshot(entries, active)
         self.update_backup()
         self.save()

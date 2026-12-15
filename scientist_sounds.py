@@ -13,7 +13,7 @@ POOLS.update({
     'interaction': ('donuteater','doyousmell','shutup','uselessphd','weartie','stopasking','whyaskme','ofcourse','scream01','scream06','scream14'),
     'new_tab': ('letsgo','yesletsgo','goodtoseeyou'),
     'load_ok': ('allnominal','correcttheory','absolutely'),
-    'load_failed': ('thatsodd','improbable','nooo','scream06'),
+    'load_failed': ('thatsodd','improbable','nooo','ridiculous'),
     'crash': ('thatsodd','nooo','cantbeserious','improbable'),
     'download_failed': ('dontconcur','ridiculous','nooo','thatsodd'),
     'download': ('fascinating','analysis','allnominal'),
@@ -37,7 +37,7 @@ for event, candidates in {
     'download': ('runtest','asexpected','nodoubt'),
 }.items():
     POOLS[event] = tuple(dict.fromkeys((*POOLS[event], *(n for n in candidates if n in CLIPS))))
-NORMAL_EVENTS = frozenset(('crash','download_failed','greeting','navigate','close_tab','blocked_on','blocked_off','invalid_address','page_navigate'))
+NORMAL_EVENTS = frozenset(('crash','download_failed','load_failed','greeting','navigate','close_tab','blocked_on','blocked_off','invalid_address','page_navigate'))
 
 def automatic_enabled(theme, enabled):
     # Kept compatible with older callers; theme is now cosmetic only.

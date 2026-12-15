@@ -1,6 +1,12 @@
-﻿# Froggo privacy policy
+# Froggo privacy policy
 
-Applies to the 0.3.x Windows releases. Froggo is an experimental browser maintained by [mooshs](https://github.com/mooshs). It has no Froggo-operated telemetry, account sync or remote history service. It is not an anonymity tool.
+Applies to the 0.3.x Windows releases and 0.4.0 development builds. Froggo is an experimental browser maintained by [mooshs](https://github.com/mooshs). It has no Froggo-operated telemetry, account sync or remote history service. It is not an anonymity tool.
+
+## New in 0.4.0
+
+Optional extensions can read or change sites, store data and make network requests. Review each manifest and trust the source before enabling. Qt stores installed files and extension data under the normal browser profile. Private windows do not load these extensions.
+
+Named workspace addresses and extension preferences are stored in encrypted settings. Manually saved passwords are stored separately in passwords.dpapi. Windows account encryption does not protect against other software running as you. Anyone using the unlocked browser can reveal saved passwords. Clearing history does not delete workspaces or saved logins. Delete them using their respective tools. Screenshots are unencrypted PNG files at the location you choose, even in private windows.
 
 ## Local records
 

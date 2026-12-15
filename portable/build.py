@@ -9,7 +9,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON_SHA256 = 'd012f3aa29cf07436dae8aea1fec0fd195c2612a0b059b1f915ae0afb9ad1f62'
-VERSION = '0.3.3'
+VERSION = '0.4.0'
 
 
 def compile_launcher(destination):
@@ -38,7 +38,7 @@ def build(python_zip, output):
             if name == 'python315._pth':
                 contents = b'python315.zip\r\n.\r\npackages\r\n..\r\n'
             out.writestr(prefix+'runtime/'+name,contents)
-        for name in ('froggo.py','app_menu.py','advanced_blocking.py','blocking.py','browser_data.py',
+        for name in ('froggo.py','app_menu.py','extensions_ui.py','extra_tools.py','advanced_blocking.py','blocking.py','browser_data.py',
                      'browser_features.py','power_tools.py','scientist_sounds.py',
                      'search_engines.py','security_tools.py','subscriptions.py','themes.py',
                      'ui_sounds.py','windows_identity.py','youtube_tools.py','frog.ico',

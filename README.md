@@ -1,8 +1,27 @@
-# Froggo Browser 0.3.3
+# Froggo Browser 0.4.0 development build
+
+## Changes in 0.4.0
+
+Open **More tools ? Extensions**, **Tools ? Extensions** or type `froggo://extensions`. Choose a local ZIP or folder with manifest.json at its root. Review site access, content script matches and permissions. Installed extensions start disabled. Click **Enable** and reload affected tabs. Pin extensions with an action popup to the address toolbar. Disable or remove extensions from the same window.
+
+Only compatible Manifest V3 extensions work. There is no Chrome Web Store integration, CRX installer, publisher verification or extension update service. Qt API support varies. Private windows exclude extensions. Installation copies up to 5,000 files and 64 MiB per extension. Changed extension files require manual review before re-enabling. Use only code you trust.
+
+Open **More tools ? Browser tools** or the classic **Tools** menu for these features.
+
+- Search tab titles and URLs with Ctrl+Shift+A. Task manager shows per-renderer memory and lifecycle state and lets you close tabs. Shared processes may appear more than once.
+- Save named workspace snapshots of web addresses. Opening a snapshot adds tabs. Private snapshots last for the window only.
+- Split view moves the current tab to the right. Picture in picture floats it above the browser and focuses an eligible video in the main document. It falls back to the whole page for unsupported players. Close the panel to restore the tab. The main address bar controls the main pane.
+- Save a full-page PNG. Keep the tab visible and still during capture. Fixed elements can repeat and dynamic content can change. The limit is 32 megapixels or 30,000 pixels per side.
+- Manually save, view and delete HTTPS logins with Windows account encryption. No autofill, password import or sync.
+- Edit colors per theme or assign actions to four right-drag gestures. Drag at least 60 pixels. Gestures are off by default.
+
+The local Froggo home page has a hopping frog that respects reduced motion. Normal scientist reactions include failed loads when page reactions are enabled. Closing a tab retains its separate randomized scream.
+
+The download below is the previous public release.
 
 An experimental, privacy-focused browser for Windows 10 and 11 x64, built with PySide6 and Qt WebEngine.
 
-## [Download the Windows build with source and EXE](https://github.com/mooshs/Froggo/releases/tag/v0.3.3)
+## [Download the 0.3.3 Windows build with source and EXE](https://github.com/mooshs/Froggo/releases/tag/v0.3.3)
 
 Choose **Froggo-0.3.3-Windows-x64.zip**, use **Extract All**, then double-click **Froggo.exe**. Keep the Source folder beside it. Python is included. The first launch downloads about 259 MB of Qt packages from PyPI and verifies them against bundled SHA-256 hashes. Keep at least 1 GB free. No administrator access or PyInstaller is required.
 
@@ -41,7 +60,7 @@ Created and maintained by [mooshs](https://github.com/mooshs) with development a
 
 ## v0.2.10 - Windows distribution
 
-The Windows ZIP includes the official [Python 3.15.2 x64 embedded runtime](https://www.python.org/downloads/release/python-3152/) and its license. A private packages folder keeps Qt separate from system Python. To build from source, download the Windows embeddable package (64-bit) from that release, then run `py -3 portable/build.py python-3.15.2-embed-amd64.zip Froggo-0.3.3-Windows-x64.zip`.
+The Windows ZIP includes the official [Python 3.15.2 x64 embedded runtime](https://www.python.org/downloads/release/python-3152/) and its license. A private packages folder keeps Qt separate from system Python. To build from source, download the Windows embeddable package (64-bit) from that release, then run `py -3 portable/build.py python-3.15.2-embed-amd64.zip Froggo-0.4.0-Windows-x64.zip`.
 
 ## Source checkout
 
