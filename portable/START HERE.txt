@@ -1,23 +1,28 @@
-Froggo Browser 0.3.1   |   Windows 10/11 x64
+Froggo Browser 0.3.2 preview | Windows 10 and 11 x64
 
-1. Extract the whole ZIP into a new writable folder you want to keep.
-2. Double-click Start Froggo.bat. No separate Python installation is needed.
-   Allow about 259 MB of downloads and 1 GB of disk space for setup.
-   The first run fetches verified Qt components directly from PyPI.
-3. Optional: run CreateShortcuts.bat after the first successful launch.
+1. Right-click the downloaded ZIP and choose Extract All.
+2. Open the extracted folder and double-click Froggo.exe.
+3. Keep the Source folder beside Froggo.exe. Moving the EXE alone won't work.
 
-Use a standard Windows account. Close older versions before launching.
-Froggo is experimental and unsigned. Avoid sensitive browsing.
-Personal game recordings are excluded.
+No separate Python installation or administrator privileges are required.
+First launch downloads about 259 MB from PyPI. Keep at least 1 GB free.
+Subsequent launches reuse these components.
 
-Updates: https://github.com/mooshs/Froggo/releases/latest
-To update the runtime and engine, extract the latest Windows package to
-a fresh folder and recreate shortcuts. Back up your profile first.
-To remove, close Froggo and delete the extracted folder and shortcuts.
-The normal browser profile remains under LocalAppData, separate from the app.
+Upgrading from 0.2.x? Close Froggo and back up your profile first.
+Windows account encryption migrates records after confirmation. Older
+versions cannot read the migrated files. See Source\PRIVACY.md.
 
-PREVIEW: Back up your profile before upgrading. Windows account encryption
-migrates settings and sessions after confirmation. Do not reopen migrated
-profiles with 0.2.x. See PRIVACY.md and SECURITY.md.
-Optional signed updates are available under Privacy and security.
-Use Rollback.bat only after an update and with all windows closed.
+Optional shortcuts: run Source\CreateShortcuts.bat after initial setup.
+Fallback launch: Source\Start Froggo.bat.
+Optional signed updates: Privacy and security > Updates.
+After a side-by-side update, close Froggo before running Source\Rollback.bat.
+This switches application versions only, not user data.
+
+Python browser code: Source\froggo.py and related modules
+C# launcher source: Source\portable\Launcher.cs
+Build instructions: Source\README.md
+Security limitations: Source\SECURITY.md
+
+Experimental preview. The EXE is not Authenticode-signed.
+No personal game recordings are included.
+https://github.com/mooshs/Froggo

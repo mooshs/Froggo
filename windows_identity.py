@@ -77,6 +77,15 @@ def _known_folder(shell, ole, folder_id):
         ole.CoTaskMemFree(path)
 
 
+def shortcut_command(root, pythonw):
+    if pythonw.parent.name=='runtime':
+        launcher=root.parent/'Froggo.exe'
+        if root.name=='Source' and launcher.is_file():
+            return launcher, ''
+        return pythonw, f'"{root / "start_portable.py"}"'
+    return pythonw, f'"{root / "froggo.py"}"'
+
+
 def _create_link(ole, destination, pythonw):
     link = C.c_void_p()
     props = persist = None
@@ -85,8 +94,8 @@ def _create_link(ole, destination, pythonw):
         C.byref(GUID.parse('000214f9-0000-0000-c000-000000000046')), C.byref(link)))
     try:
         # IShellLinkW: SetPath, SetArguments, SetWorkingDirectory, SetDescription, SetIconLocation.
-        entry = 'start_portable.py' if pythonw.parent.name=='runtime' else 'froggo.py'
-        for slot, value in [(20, str(pythonw)), (11, f'"{ROOT / entry}"'),
+        target, arguments = shortcut_command(ROOT,pythonw)
+        for slot, value in [(20, str(target)), (11, arguments),
                             (9, str(ROOT)), (7, 'Froggo Browser')]:
             _check(_call(link, slot, [C.c_wchar_p], value))
         _check(_call(link, 17, [C.c_wchar_p, C.c_int], str(ROOT/'frog.ico'), 0))

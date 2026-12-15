@@ -168,7 +168,7 @@ class Browser(QMainWindow, BrowserFeatures):
         self.action(scientist,'Scientist soundboard...',self.scientist_soundboard)
         self.action(scientist,'Stop sound',self.sounds.stop)
         options=self.tools.addMenu('Options'); self.action(options,'Search Engine...',self.search_options)
-        helpmenu=bar.addMenu('&Help'); self.action(helpmenu,'About Froggo',lambda:QMessageBox.about(self,'Froggo','Froggo 0.3.1\nChromium via Qt WebEngine\nClassic and modern themes with advanced ad and tracker filtering.\nExperimental browser; not independently security audited.'))
+        helpmenu=bar.addMenu('&Help'); self.action(helpmenu,'About Froggo',lambda:QMessageBox.about(self,'Froggo','Froggo 0.3.2\nChromium via Qt WebEngine\nClassic and modern themes with advanced ad and tracker filtering.\nExperimental browser; not independently security audited.'))
 
         nav=QToolBar('Standard Buttons'); nav.setMovable(False); self.addToolBar(nav)
         self.nav_icons=[]

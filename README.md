@@ -1,16 +1,22 @@
-# Froggo Browser 0.3.1 preview branch
+# Froggo Browser 0.3.2 preview
 
 An experimental, privacy-focused browser for Windows 10 and 11 x64, built with PySide6 and Qt WebEngine.
 
-## [Download the published 0.3.0 preview for Windows](https://github.com/mooshs/Froggo/releases/tag/v0.3.0)
+## [Download the Windows preview with source and EXE](https://github.com/mooshs/Froggo/releases/tag/v0.3.2)
 
-Choose **Froggo-0.3.0-Windows-x64.zip**, use **Extract All**, then double-click **Start Froggo.bat**. Python is included. The first launch downloads about 259 MB of Qt packages from PyPI and verifies them against bundled SHA-256 hashes. Keep at least 1 GB free. No administrator access or PyInstaller is required.
+Choose **Froggo-0.3.2-Windows-x64.zip**, use **Extract All**, then double-click **Froggo.exe**. Keep the Source folder beside it. Python is included. The first launch downloads about 259 MB of Qt packages from PyPI and verifies them against bundled SHA-256 hashes. Keep at least 1 GB free. No administrator access or PyInstaller is required.
 
-Run CreateShortcuts.bat for optional shortcuts. The browser is unsigned and experimental. Avoid sensitive browsing. Back up your profile before upgrading. Close older versions, extract each new Windows release into a fresh folder and recreate shortcuts. Removing the extracted folder leaves the browser profile intact.
+Run Source/CreateShortcuts.bat for optional shortcuts. The browser is unsigned and experimental. Avoid sensitive browsing. Back up your profile before upgrading. Close older versions, extract each new Windows release into a fresh folder and recreate shortcuts. Removing the extracted folder leaves the browser profile intact.
+
+## 0.3.2 Windows launcher
+
+The Windows ZIP contains the frog-icon launcher, a short guide and the Source folder. The launcher runs the included Python browser and displays first-launch setup progress. Source/portable/Launcher.cs contains the C# launcher code. The EXE requires the adjacent Source folder. The public build omits personal sound recordings. The compiled launcher is not Authenticode-signed. GitHub's automatic source archives do not include the EXE.
+
+The build script uses the Windows .NET Framework 4.x x64 C# compiler. From a checkout on Windows, use the build command below with the official Python embedded ZIP. The Source folder in a downloaded build also contains the build script and inputs except for the original Python archive. Use Source/Start Froggo.bat as an alternative launcher.
 
 ## 0.3.1 branch fixes
 
-The 0.3.0 download above predates these fixes. To test this branch, follow the source checkout instructions below.
+These fixes are included in 0.3.2.
 
 - Fixed active-site data deletion with PySide6 6.12, including nonstandard ports and internationalized addresses.
 - Closed windows release their pages and stop writing session data while another window stays open.
@@ -31,7 +37,7 @@ Created and maintained by [mooshs](https://github.com/mooshs) with development a
 
 ## v0.2.10 - Windows distribution
 
-The Windows ZIP includes the official [Python 3.15.2 x64 embedded runtime](https://www.python.org/downloads/release/python-3152/) and its license. A private packages folder keeps Qt separate from system Python. To build from source, download the Windows embeddable package (64-bit) from that release, then run `py -3 portable/build.py python-3.15.2-embed-amd64.zip Froggo-0.3.1-Windows-x64.zip`.
+The Windows ZIP includes the official [Python 3.15.2 x64 embedded runtime](https://www.python.org/downloads/release/python-3152/) and its license. A private packages folder keeps Qt separate from system Python. To build from source, download the Windows embeddable package (64-bit) from that release, then run `py -3 portable/build.py python-3.15.2-embed-amd64.zip Froggo-0.3.2-Windows-x64.zip`.
 
 ## Source checkout
 

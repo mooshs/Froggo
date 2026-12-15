@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0" || exit /b 1
 if not exist "runtime\ready" (
-  echo Run Start Froggo.bat first.
+  echo Run Froggo.exe first.
   pause
   exit /b 1
 )

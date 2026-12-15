@@ -14,7 +14,7 @@ from security_tools import fetch, version_tuple
 from subscriptions import HTTPSRedirect
 from release_key import PUBLIC_MODULUS
 
-VERSION='0.3.1'
+VERSION='0.3.2'
 ROOT=Path(__file__).resolve().parent
 REPO='https://github.com/mooshs/Froggo'
 API='https://api.github.com/repos/mooshs/Froggo/releases/latest'
@@ -122,4 +122,8 @@ def unpack(path, version, info, destination):
             if not name.startswith(prefix) or '\\' in name or ':' in name or '..' in name.split('/'):
                 raise ValueError('Invalid package path')
         z.extractall(destination)
-    return destination/prefix
+    root=destination/prefix
+    # EXE editions keep the runnable Python application under Source.
+    if (root/'Source'/'start_portable.py').is_file():
+        return root/'Source'
+    return root

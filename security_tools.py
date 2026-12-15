@@ -25,7 +25,7 @@ def is_phishing(url,entries): return canonical(url) in entries
 
 def fetch(url,limit):
     opener=build_opener(HTTPSRedirect(), HTTPSHandler(context=ssl.create_default_context()))
-    req=Request(url,headers={'User-Agent':'Froggo/0.3.1','Accept-Encoding':'identity'})
+    req=Request(url,headers={'User-Agent':'Froggo/0.3.2','Accept-Encoding':'identity'})
     with opener.open(req,timeout=12) as r: data=r.read(limit+1)
     if len(data)>limit: raise ValueError('Response too large')
     return data.decode('utf-8-sig')

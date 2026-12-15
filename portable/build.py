@@ -3,17 +3,36 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import hashlib
 import sys
+import os
+import subprocess
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON_SHA256 = 'd012f3aa29cf07436dae8aea1fec0fd195c2612a0b059b1f915ae0afb9ad1f62'
-VERSION = '0.3.1'
+VERSION = '0.3.2'
+
+
+def compile_launcher(destination):
+    compiler = Path(os.environ['SystemRoot'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+    subprocess.run([str(compiler), '/nologo', '/target:winexe', '/platform:x64',
+                    '/optimize+', '/reference:System.Windows.Forms.dll',
+                    '/reference:System.Drawing.dll', '/win32icon:'+str(ROOT/'frog.ico'),
+                    '/out:'+str(destination), str(ROOT/'portable/Launcher.cs')],
+                   cwd=ROOT, check=True)
 
 
 def build(python_zip, output):
     if hashlib.sha256(python_zip.read_bytes()).hexdigest() != PYTHON_SHA256:
         raise ValueError('Expected official Python 3.15.2 Windows x64 embeddable ZIP')
-    prefix = f'Froggo-{VERSION}/'
+    folder = f'Froggo-{VERSION}/'
+    prefix = folder+'Source/'
+    with tempfile.TemporaryDirectory(dir=output.resolve().parent) as tmp:
+        exe=Path(tmp)/'Froggo.exe'
+        compile_launcher(exe)
+        launcher=exe.read_bytes()
     with ZipFile(output, 'w', ZIP_DEFLATED) as out, ZipFile(python_zip) as runtime:
+        out.writestr(folder+'Froggo.exe',launcher)
+        out.write(ROOT/'portable/START HERE.txt',folder+'START HERE.txt')
         for name in runtime.namelist():
             contents = runtime.read(name)
             if name == 'python315._pth':
@@ -29,7 +48,15 @@ def build(python_zip, output):
             out.write(ROOT/name,prefix+name)
         for icon in ROOT.glob('icons/*/*.svg'):
             out.write(icon,prefix+icon.relative_to(ROOT).as_posix())
-        for name in ('Start Froggo.bat','CreateShortcuts.bat','Rollback.bat','START HERE.txt','bootstrap.py','wheels.json'):
+        for pattern in ('test_*.py','smoke_*.py','*_test_helper.py','signature_fixture.py'):
+            for script in ROOT.glob(pattern):
+                out.write(script,prefix+script.name)
+        for name in ('README.md','requirements.txt'):
+            out.write(ROOT/name,prefix+name)
+        for name in ('Launcher.cs','build.py','START HERE.txt','Start Froggo.bat','CreateShortcuts.bat',
+                     'Rollback.bat','bootstrap.py','wheels.json'):
+            out.write(ROOT/'portable'/name,prefix+'portable/'+name)
+        for name in ('Start Froggo.bat','CreateShortcuts.bat','Rollback.bat','bootstrap.py','wheels.json'):
             data=(ROOT/'portable'/name).read_bytes()
             if name.endswith('.bat'):
                 data=data.replace(b'\r\n',b'\n').replace(b'\n',b'\r\n')

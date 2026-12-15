@@ -85,7 +85,9 @@ def main():
         subprocess.Popen([str(root/'runtime/pythonw.exe'),str(root/'froggo.py')],cwd=root)
     except OSError as exc:
         alert(None,'Could not start Froggo. '+str(exc),'Froggo startup',16)
+        return 1
+    return 0
 
 
 if __name__=='__main__':
-    main()
+    sys.exit(main())
