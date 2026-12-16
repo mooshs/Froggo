@@ -1,4 +1,21 @@
-# Froggo Browser 0.5.1
+# Froggo Browser 0.5.2
+
+> [!WARNING]
+> **Windows SmartScreen may display a warning.** Froggo Setup and the portable launcher are unsigned, so Windows may show Unknown publisher. Keep SmartScreen enabled. Download only from [official releases](https://github.com/mooshs/Froggo/releases) and compare the file's SHA-256 with its matching checksum before running it.
+
+[Download the Windows x64 installer](https://github.com/mooshs/Froggo/releases/download/v0.5.2/Froggo-Setup-0.5.2-x64.exe) | [Portable ZIP and checksums](https://github.com/mooshs/Froggo/releases/tag/v0.5.2)
+
+![Froggo in Modern Dark with a Work container, local search and customizable shortcuts](docs/froggo-home.png)
+
+## Offline installer for Windows x64
+
+The 0.5.2 setup build includes the launcher, Python, Qt WebEngine and browser source. Run Froggo-Setup-0.5.2-x64.exe and choose whether to add a desktop shortcut. Setup adds a Start menu entry and installs under %LOCALAPPDATA%\Programs\Froggo\0.5.2 for the current user. No separate Python installation or first-run Qt download is needed. Close Froggo before removing it from Windows Settings > Apps. Removal keeps browser profiles, separately downloaded updates and unrelated files. Existing portable copies stay in place. The installer is unsigned.
+
+To build from a trusted local portable ZIP, run python portable/build_setup.py PATH_TO_MAKENSIS PATH_TO_ZIP EXPECTED_SHA256 with NSIS 3.13. The builder downloads and verifies pinned wheels during packaging. Use --test to redirect installation and Start shortcuts under the build folder and omit registry writes.
+
+## Changes in 0.5.2
+
+Froggo retries a confirmed mid-video YouTube playback failure once near the last sampled position even when experimental filtering is off. Ordinary filtering stays unchanged. If the video pauses after recovery, press Play. After another failure, open More tools > YouTube > Playback diagnostics for a manual retry when a safe timestamp is available. Media response counts exclude URLs and query parameters. Interruptions can still occur.
 
 ## Changes in 0.5.1
 
@@ -43,9 +60,9 @@ The local Froggo home page has a hopping frog that respects reduced motion. Norm
 
 An experimental, privacy-focused browser for Windows 10 and 11 x64, built with PySide6 and Qt WebEngine.
 
-## [Download the 0.5.1 Windows build with source and EXE](https://github.com/mooshs/Froggo/releases/tag/v0.5.1)
+## [Download the 0.5.2 Windows build with source and EXE](https://github.com/mooshs/Froggo/releases/tag/v0.5.2)
 
-Choose **Froggo-0.5.1-Windows-x64.zip**, use **Extract All**, then double-click **Froggo.exe**. Keep the Source folder beside it. Python is included. The first launch downloads about 259 MB of Qt packages from PyPI and verifies them against bundled SHA-256 hashes. Keep at least 1 GB free. No administrator access or PyInstaller is required.
+Choose **Froggo-0.5.2-Windows-x64.zip**, use **Extract All**, then double-click **Froggo.exe**. Keep the Source folder beside it. Python is included. The first launch downloads about 259 MB of Qt packages from PyPI and verifies them against bundled SHA-256 hashes. Keep at least 1 GB free. No administrator access or PyInstaller is required.
 
 Run Source/CreateShortcuts.bat for optional shortcuts. The browser is unsigned and experimental. Avoid sensitive browsing. Back up your profile before upgrading. Close older versions, extract each new Windows release into a fresh folder and recreate shortcuts. Removing the extracted folder leaves the browser profile intact.
 

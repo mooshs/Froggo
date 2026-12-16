@@ -138,7 +138,7 @@ class Updates(Temp):
         with self.assertRaises(ValueError): updates.unpack(path,'0.3.1',meta,self.root)
 
     def test_failed_setup_retains_active_version_and_rollback(self):
-        v='0.5.2'
+        v='0.5.3'
         path=self.root/(v+'.zip')
         with ZipFile(path,'w') as z: z.writestr('Froggo-'+v+'/bootstrap.py','')
         meta=dict(size=path.stat().st_size,sha256=hashlib.sha256(path.read_bytes()).hexdigest())
@@ -176,8 +176,8 @@ class Updates(Temp):
         runtime=self.root/'runtime'
         runtime.mkdir()
         (runtime/'python.exe').touch()
-        (self.root/'.froggo-updates'/'0.5.2').mkdir(parents=True)
-        response=json.dumps(dict(tag_name='v0.5.2',draft=False,prerelease=False))
+        (self.root/'.froggo-updates'/'0.5.3').mkdir(parents=True)
+        response=json.dumps(dict(tag_name='v0.5.3',draft=False,prerelease=False))
         with patch.object(updates,'ROOT',self.root), patch.object(updates,'base_folder',return_value=self.root), patch.object(updates,'fetch',return_value=response) as fetch:
             report,available=updates.check_app(True)
         self.assertTrue(available)

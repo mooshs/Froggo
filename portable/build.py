@@ -9,7 +9,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON_SHA256 = 'd012f3aa29cf07436dae8aea1fec0fd195c2612a0b059b1f915ae0afb9ad1f62'
-VERSION = '0.5.1'
+VERSION = '0.5.2'
 
 
 def compile_launcher(destination):
@@ -53,7 +53,7 @@ def build(python_zip, output):
                 out.write(script,prefix+script.name)
         for name in ('README.md','requirements.txt'):
             out.write(ROOT/name,prefix+name)
-        for name in ('Launcher.cs','build.py','START HERE.txt','Start Froggo.bat','CreateShortcuts.bat',
+        for name in ('Launcher.cs','build.py','build_setup.py','setup.nsi','START HERE.txt','Start Froggo.bat','CreateShortcuts.bat',
                      'Rollback.bat','bootstrap.py','wheels.json'):
             out.write(ROOT/'portable'/name,prefix+'portable/'+name)
         for name in ('Start Froggo.bat','CreateShortcuts.bat','Rollback.bat','bootstrap.py','wheels.json'):

@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent
 from themes import PALETTES, DEFAULT_THEME, normalize_theme, stylesheet, MODERN_THEMES, modern_icon
 from ui_sounds import UISounds
 from scientist_sounds import CLIPS, allows_event
-from youtube_tools import video_script, VIDEO_DIAGNOSTICS, is_youtube, is_watch_page, PlaybackRecovery, PLAYER_PROBE
+from youtube_tools import video_script, VIDEO_DIAGNOSTICS, is_youtube, is_watch_page, PlaybackRecovery, PLAYER_PROBE, RESUME_PLAYBACK
 
 
 RESOURCE_MAP = {'ResourceTypeMainFrame':'document', 'ResourceTypeNavigationPreloadMainFrame':'document',
@@ -212,7 +212,7 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools, Containers, FroggoTool
         self.action(scientist,'Scientist soundboard...',self.scientist_soundboard)
         self.action(scientist,'Stop sound',self.sounds.stop)
         options=self.tools.addMenu('Options'); self.action(options,'Search Engine...',self.search_options)
-        helpmenu=bar.addMenu('&Help'); self.action(helpmenu,'About Froggo',lambda:QMessageBox.about(self,'Froggo','Froggo 0.5.1\nChromium via Qt WebEngine\nClassic and modern themes with advanced ad and tracker filtering.\nExperimental browser; not independently security audited.'))
+        helpmenu=bar.addMenu('&Help'); self.action(helpmenu,'About Froggo',lambda:QMessageBox.about(self,'Froggo','Froggo 0.5.2\nChromium via Qt WebEngine\nClassic and modern themes with advanced ad and tracker filtering.\nExperimental browser; not independently security audited.'))
 
         nav=QToolBar('Standard Buttons'); nav.setMovable(False); self.addToolBar(nav)
         self.nav_icons=[]
@@ -359,6 +359,10 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools, Containers, FroggoTool
         if allows_event(event, self.config['scientist_sounds'], extreme, self.config['scientist_in_page']):
             self.sounds.play_scientist(event, extreme=extreme)
     def eventFilter(self, obj, event):
+        if event.type() in (QEvent.Type.MouseButtonPress,QEvent.Type.KeyPress):
+            current=self.view()
+            if current and current.frog_recovery.resume_until:
+                current.frog_recovery.resume_until=0
         if self.preview_event(obj,event): return True
         if self.desktop_event(obj,event): return True
         if self.app_menu.isVisible():
@@ -439,7 +443,9 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools, Containers, FroggoTool
         v=self.view()
         if v is None or not self.isVisible(): return
         url=v.url().toString(); state=v.frog_recovery
-        if not self.config['javascript'] or state.retried or state.pending or not is_watch_page(url): return
+        if not self.config['javascript'] or state.pending or not is_watch_page(url): return
+        state.select_video(url)
+        if state.repeated: return
         generation=state.generation; state.pending=True
         def result(data):
             # Callbacks can arrive after navigation, tab closure or engine destruction.
@@ -450,6 +456,11 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools, Containers, FroggoTool
             experimental=(self.config['blocking'] and self.config['youtube_video_experimental']
                           and not state.compatibility and not matches(host(url),self.config['sites']))
             target=state.watch_sample(data,experimental,url)
+            if not target and self.isActiveWindow() and state.should_resume(data):
+                script=RESUME_PLAYBACK.replace('POSITION',str(state.failure_position))
+                v.page().runJavaScript(script,QWebEngineScript.ScriptWorldId.ApplicationWorld.value)
+            if state.repeated:
+                self.notify('Playback failed again. Open YouTube playback diagnostics to retry manually.',10000)
             if target:
                 if experimental: self.install_video_script(v.page())
                 if target==url: v.reload()
@@ -465,7 +476,23 @@ class Browser(QMainWindow, BrowserFeatures, DesktopTools, Containers, FroggoTool
         header=f'PySide6 {PySide6.__version__}\nExperimental video filtering: {self.config["youtube_video_experimental"]}\nTab compatibility mode: {state.compatibility}\n'
         def result(data):
             if data is None or state.generation != generation or not self.isVisible() or self.view() is not v: return
-            QMessageBox.information(self,'YouTube playback diagnostics',header+state.failure_summary()+'\nCurrent playback\n'+str(data)+'\n\nCompatibility mode removes player-response modifications in this tab only. If playback still fails, compare with site blocking off, and check engine codec support. No security settings are changed by diagnostics.')
+            dialog=QMessageBox(self)
+            dialog.setWindowTitle('YouTube playback diagnostics')
+            dialog.setTextFormat(Qt.TextFormat.PlainText)
+            dialog.setText(header+state.failure_summary()+'\nCurrent playback\n'+str(data)+
+                           '\n\nCompatibility mode bypasses experimental player filtering only. Ordinary blocking remains unchanged.')
+            dialog.setStandardButtons(QMessageBox.StandardButton.Close)
+            target=state.manual_target(v.url().toString())
+            retry=dialog.addButton('Retry near last position',QMessageBox.ButtonRole.ActionRole) if target else None
+            dialog.exec()
+            if (retry and dialog.clickedButton() is retry and state.generation==generation
+                    and self.view() is v and state.manual_target(v.url().toString())==target):
+                state.repeated=False
+                state.failures=0
+                state.retry_reason='Manual retry requested'
+                if target==v.url().toString(): v.reload()
+                else: v.setUrl(QUrl(target))
+            dialog.deleteLater()
         v.page().runJavaScript(VIDEO_DIAGNOSTICS,QWebEngineScript.ScriptWorldId.ApplicationWorld.value,result)
     def populate_app_menu(self):
         def key(label):

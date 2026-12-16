@@ -89,6 +89,43 @@ class PlaybackRecoveryTests(unittest.TestCase):
         for sample in (42,error,error):
             self.assertIsNone(s.watch_sample(sample,False,url))
 
+    def test_retry_scope_across_playlist_and_timestamps(self):
+        state=PlaybackRecovery()
+        failed='[true,null,0,0]'
+        for video in ('first','second'):
+            url='https://www.youtube.com/watch?v='+video
+            state.watch_sample(41,False,url)
+            self.assertIsNone(state.watch_sample(failed,False,url))
+            self.assertEqual(state.watch_sample(failed,False,url),url+'&t=39s')
+            state.navigation()
+            for sample in (44,failed,failed):
+                self.assertIsNone(state.watch_sample(sample,False,url+'&list=test&t=39s'))
+            self.assertTrue(state.repeated)
+            self.assertIn('returned after retry',state.failure_summary())
+
+    def test_resume_only_when_previously_playing(self):
+        url='https://www.youtube.com/watch?v=abc'
+        for before,after,expected in [(41,'paused:39',True),('paused:41','paused:39',False),
+                                      (41,'paused:0',False),(41,42,False)]:
+            state=PlaybackRecovery()
+            for sample in (before,'[true,null,0,0]','[true,null,0,0]'):
+                state.watch_sample(sample,False,url)
+            state.navigation()
+            state.watch_sample(after,False,url)
+            self.assertEqual(state.should_resume(after),expected)
+            self.assertFalse(state.should_resume(after))
+
+    def test_media_diagnostics_do_not_save_request_parameters(self):
+        prefix="""global.document={querySelector:()=>({canPlayType:()=>''})};
+        global.performance={getEntriesByType:()=>[
+        {name:'https://r1.googlevideo.com/videoplayback?secret=value',responseStatus:403},
+        {name:'https://r1.googlevideo.com/videoplayback',responseStatus:200},
+        {name:'https://other.example/videoplayback',responseStatus:404}]};
+        global.URL=function(s){this.hostname=s.split('/')[2];this.pathname='/'+s.split('/')[3].split('?')[0];};"""
+        text=evaluate_js(prefix+'console.log('+VIDEO_DIAGNOSTICS+');')
+        self.assertNotIn('secret',text)
+        self.assertEqual(json.loads(text)['mediaResponseCounts'],{'403':1,'200':1})
+
     def test_no_position_or_live_stream_no_new_retry(self):
         for path,position in [('live/abc',42),('watch?v=abc',0),('shorts/abc',40)]:
             s=PlaybackRecovery()
@@ -110,3 +147,20 @@ class PlaybackRecoveryTests(unittest.TestCase):
             global.document={querySelector:()=>player};""".replace('AD',json.dumps(ad))
             result=evaluate_js(prefix+'console.log(JSON.stringify('+PLAYER_PROBE+'));')
             self.assertEqual(json.loads(result),False if ad else 43)
+
+    def test_repeated_failure_manual_retry_uses_latest_position_and_same_video(self):
+        url='https://www.youtube.com/watch?v=demo'
+        state=PlaybackRecovery()
+        error='[true,null,0,0]'
+        for sample in (40,error,error):
+            state.watch_sample(sample,True,url)
+        state.navigation()
+        for sample in (75,error,False,error):
+            self.assertIsNone(state.watch_sample(sample,False,url))
+        self.assertFalse(state.repeated)
+        self.assertIsNone(state.watch_sample(error,False,url))
+        self.assertTrue(state.repeated)
+        self.assertIn('75s',state.failure_summary())
+        self.assertEqual(state.manual_target(url),url+'&t=73s')
+        self.assertIsNone(state.manual_target(url+'2'))
+        self.assertIsNone(state.manual_target('https://example.org/'))

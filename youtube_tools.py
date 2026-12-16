@@ -1,5 +1,6 @@
 """Opt-in, site-scoped experimental player filtering and local diagnostics."""
 import json
+import time
 from urllib.parse import urlsplit, parse_qs, urlunsplit
 from blocking import host, matches
 
@@ -52,6 +53,19 @@ def is_watch_page(url):
     except ValueError:
         return False
 
+def video_key(url):
+    """Ignore playlist position, timestamps and tracking fields when limiting retries."""
+    if not is_watch_page(url):
+        return None
+    parts=urlsplit(url)
+    if parts.path=='/watch':
+        value=parse_qs(parts.query).get('v',[''])[0]
+    else:
+        value=parts.path.split('/')[2]
+    # In-memory identity only. No video ID is saved in settings or diagnostics.
+    return hash(value) if value else None
+
+
 def resume_url(url, seconds):
     parts=urlsplit(url)
     if not is_watch_page(url) or parts.path!='/watch' or not parse_qs(parts.query).get('v'):
@@ -63,7 +77,7 @@ def resume_url(url, seconds):
     return urlunsplit(parts._replace(query='&'.join(fields)))
 
 class PlaybackRecovery:
-    """Per-tab state: two consecutive visible failures, at most one fallback per tab."""
+    """Require two consecutive failures and allow one retry per video in a tab."""
     def __init__(self):
         self.compatibility=False
         self.failures=0
@@ -74,25 +88,55 @@ class PlaybackRecovery:
         self.retry_reason=''
         self.generation=0
         self.pending=False
+        self.playing=False
+        self.resume_until=0
+        self.video=None
+        self.repeated=False
     def navigation(self):
         self.generation+=1
         self.last_position=None
         self.failures=0
         self.pending=False
+    def select_video(self,url):
+        key=video_key(url)
+        if key is None or self.video==key:
+            return
+        self.video=key
+        self.playing=False
+        self.resume_until=0
+        self.failures=0
+        self.last_position=None
+        self.last_failure=None
+        self.failure_position=None
+        self.retry_reason=''
+        self.retried=False
+        self.repeated=False
+
     def observe(self, failed):
-        if self.compatibility: return False
+        if self.compatibility:
+            if failed is not True: self.failures=0
+            return False
         self.failures=self.failures+1 if failed is True else 0
         if self.failures<2: return False
         self.compatibility=True
         return True
     def watch_sample(self, result, experimental, url):
-        # A numeric sample is healthy playback, not a failure.
+        self.select_video(url)
+        paused=isinstance(result,str) and result.startswith('paused:') and result[7:].isascii() and result[7:].isdigit() and len(result)<=13
+        if paused:
+            result=int(result[7:])
         if type(result) in (int,float):
+            self.playing=not paused
             if 0 <= result <= 604800:
                 self.last_position=int(result)
             self.failures=0
             return None
         if self.retried:
+            if not self.repeated and self.observe_probe(result,False):
+                self.repeated=True
+                self.failure_position=self.last_position
+                self.resume_until=0
+                self.retry_reason+='; error returned after retry'
             return None
         if not self.observe_probe(result,experimental):
             return None
@@ -102,8 +146,25 @@ class PlaybackRecovery:
             self.retry_reason='Observed only (no safe resume position)'
             return None
         self.retried=True
+        self.resume_until=time.monotonic()+15 if target and self.playing else 0
+        self.failures=0
         self.retry_reason='Experimental filtering bypassed' if experimental else 'Playback retry with filtering unchanged'
         return target or url
+
+    def manual_target(self,url):
+        if self.repeated and video_key(url)==self.video:
+            return resume_url(url,self.failure_position)
+        return None
+
+    def should_resume(self,result):
+        if not self.resume_until:
+            return False
+        if time.monotonic()>self.resume_until or self.repeated or type(result) in (int,float):
+            self.resume_until=0
+        elif isinstance(result,str) and result.startswith('paused:') and self.last_position is not None:
+            self.resume_until=0
+            return self.failure_position is not None and abs(self.last_position-self.failure_position)<=5
+        return False
 
     def observe_probe(self, result, experimental=True):
         # Only retain numeric media states and an error flag, never page text or URLs.
@@ -142,6 +203,8 @@ class PlaybackRecovery:
 
     def set_compatibility(self, enabled):
         self.retried=False
+        self.repeated=False
+        self.resume_until=0
         self.compatibility=bool(enabled)
         self.navigation()
 
@@ -151,23 +214,44 @@ PLAYER_PROBE=r'''(()=>{
  if(!player)return false;
  const visible=e=>{if(!e||!e.getClientRects().length)return false;
  const s=getComputedStyle(e);return s.visibility!=='hidden'&&s.display!=='none';};
- const error=player.querySelector('.ytp-error-content-wrap,.ytp-error-content,.ytp-error');
+ const selector='.ytp-error-content-wrap,.ytp-error-content,.ytp-error,yt-playability-error-supported-renderers,#error-screen';
+ const errors=player.querySelectorAll?Array.from(player.querySelectorAll(selector)):[player.querySelector(selector)];
  const v=player.querySelector('video');
- const shown=!!(visible(error)&&error.textContent.trim());
+ const shown=errors.some(e=>visible(e)&&!!e.textContent.trim());
  if(!shown && !(v&&v.error)){
    if(v && v.readyState>=2 && !v.ended && Number.isFinite(v.duration) && v.duration>0 &&
       Number.isFinite(v.currentTime) && !player.classList?.contains('ad-showing') &&
       !player.querySelector('.ytp-live-badge:not([disabled])')?.offsetWidth)
-      return Math.floor(v.currentTime);
+      return v.paused?'paused:'+Math.floor(v.currentTime):Math.floor(v.currentTime);
    return false;
  }
  return JSON.stringify([shown,v&&v.error?v.error.code||0:null,v&&v.readyState,v&&v.networkState]);
 })()'''
 
+# A single play request on the restored content, subject to Chromium autoplay policy.
+RESUME_PLAYBACK=r'''(()=>{
+ const p=document.querySelector('#movie_player');
+ const v=p&&p.querySelector('video');
+ if(!v||!v.paused||v.ended||v.error||v.readyState<2||p.classList.contains('ad-showing')||
+    document.hidden||!Number.isFinite(v.duration)||Math.abs(v.currentTime-POSITION)>5)return;
+ v.play().catch(()=>{});
+})()'''
+
 VIDEO_DIAGNOSTICS=r'''(()=>{
  const v=document.querySelector('#movie_player video')||document.querySelector('video')||document.createElement('video');
  const checks=['video/webm; codecs="vp9"','video/webm; codecs="av01.0.05M.08"','audio/webm; codecs="opus"','video/mp4; codecs="avc1.42E01E"','audio/mp4; codecs="mp4a.40.2"'];
+ const responses={};
+ if(typeof performance!=='undefined' && typeof performance.getEntriesByType==='function'){
+   for(const e of performance.getEntriesByType('resource')){
+     try{
+       const u=new URL(e.name);
+       if(!/(^|\.)googlevideo\.com$/.test(u.hostname)||u.pathname!=='/videoplayback')continue;
+       const code=e.responseStatus||'unavailable';
+       responses[code]=(responses[code]||0)+1;
+     }catch{}
+   }
+ }
  const q=typeof v.getVideoPlaybackQuality==='function'?v.getVideoPlaybackQuality():null;
- return JSON.stringify({webGPUApiExposed:typeof navigator!=='undefined'&&!!navigator.gpu,
+ return JSON.stringify({mediaResponseCounts:responses,positionSeconds:Math.floor(v.currentTime||0),webGPUApiExposed:typeof navigator!=='undefined'&&!!navigator.gpu,
  frames:q?{total:q.totalVideoFrames,dropped:q.droppedVideoFrames}:null,videoElement:!!v.isConnected,paused:v.paused,readyState:v.readyState,networkState:v.networkState,error:v.error?{code:v.error.code,message:String(v.error.message||'').slice(0,250)}:null,codecs:checks.map(c=>[c,v.canPlayType(c)||'unsupported']),mediaSource:checks.map(c=>[c,typeof MediaSource!=='undefined'&&MediaSource.isTypeSupported(c)])},null,2);
 })()'''
