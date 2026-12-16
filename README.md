@@ -1,12 +1,16 @@
-# Froggo Browser 0.2.10
+# Froggo Browser
+
+![Froggo in Modern Dark with a Work container, local search and customizable shortcuts](docs/froggo-home.png)
+
+[Download the latest Windows release](https://github.com/mooshs/Froggo/releases/latest)
 
 An experimental, privacy-focused browser for Windows 10 and 11 x64, built with PySide6 and Qt WebEngine.
 
-## [Download Froggo for Windows](https://github.com/mooshs/Froggo/releases/latest)
+## Installation
 
-Choose **Froggo-0.2.10-Windows-x64.zip**, use **Extract All**, then double-click **Start Froggo.bat**. Python is included. The first launch downloads about 259 MB of Qt packages from PyPI and verifies them against bundled SHA-256 hashes. Keep at least 1 GB free. No administrator access or PyInstaller is required.
+Choose the **Windows-x64.zip** asset, use **Extract All**, then double-click **Froggo.exe**. Keep the **Source** folder beside the launcher. Python is included. The first launch downloads about 259 MB of Qt packages from PyPI and verifies them against bundled SHA-256 hashes. Keep at least 1 GB free. No administrator access or PyInstaller is required.
 
-Run CreateShortcuts.bat for optional shortcuts. The browser is unsigned and experimental. Avoid sensitive browsing. Back up your profile before upgrading. Close older versions, extract each new Windows release into a fresh folder and recreate shortcuts. Removing the extracted folder leaves the browser profile intact.
+Run Source/CreateShortcuts.bat for optional shortcuts. The browser is unsigned and experimental. Avoid sensitive browsing. Back up your profile before upgrading. Close older versions, extract each new Windows release into a fresh folder and recreate shortcuts. Removing the extracted folder leaves the browser profile intact.
 
 ## Contributors
 
