@@ -1,7 +1,7 @@
 # Froggo Browser
 
 > [!WARNING]
-> **Windows SmartScreen may display a warning.** Froggo Setup and the portable launcher are unsigned, so Windows may show Unknown publisher. Keep SmartScreen enabled. Download only from [official releases](https://github.com/mooshs/Froggo/releases) and compare the file's SHA-256 with its matching checksum before running it.
+> **Windows SmartScreen may display a warning.** Froggo Setup and the portable launcher are unsigned, so Windows may show Unknown publisher. Keep SmartScreen enabled. Download only from [official releases](https://github.com/mooshs/Froggo/releases) and compare the file's SHA-256 with its matching checksum before running it. You can always review the source code.
 
 [Download the Windows x64 installer](https://github.com/mooshs/Froggo/releases/download/v0.5.2/Froggo-Setup-0.5.2-x64.exe) | [Portable ZIP and checksums](https://github.com/mooshs/Froggo/releases/tag/v0.5.2)
 
